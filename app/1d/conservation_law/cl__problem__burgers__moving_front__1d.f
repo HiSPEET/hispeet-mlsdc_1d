@@ -22,7 +22,7 @@
 module CL__Problem__Burgers__Moving_Front__1D
 
   use Kind_Parameters, only: RNP
-  use Constants,       only: ONE, HALF, ZERO
+  use Constants,       only: ONE, ZERO
   use Execution_Control
   use CL__Problem__Burgers__1D
   use CL__Operator__1D
@@ -37,6 +37,11 @@ module CL__Problem__Burgers__Moving_Front__1D
   !> Type for defining and handling 1D Burgers moving front problem
 
   type, extends(CL_Problem_Burgers_1D) :: CL_Problem_Burgers_MovingFront_1D
+    real(RNP) :: a ! u(-inf)
+    real(RNP) :: b ! u(+inf)
+    real(RNP) :: c ! velocity of front
+    real(RNP) :: o ! start position of front
+    real(RNP) :: d
   contains
 
     procedure :: SetProblem
@@ -65,7 +70,8 @@ contains
     character(len=*), optional, intent(in) :: file !< (*.prm)
 
     type(CL_Problem_Burgers_MovingFront_Options_1D) :: opt
-    namelist /burgers_moving_front_prm/ opt
+    integer :: mode = 1
+    namelist /burgers_moving_front_prm/ opt, mode
 
     logical :: exists, opened
     integer :: prm
@@ -107,6 +113,28 @@ contains
 
     this % has_exact_solution = .true.
 
+    ! set solution parameters
+    select case (mode)
+    case(1)
+      ! standard settings for moving front
+      this % a = 2.0
+      this % b = 0.0
+      this % c = 1.0
+      this % o = -0.5
+    case(2)
+      ! stationary front at x=0
+      this % a =  1.0
+      this % b = -1.0
+      this % c =  0.0
+      this % o =  0.0
+    case default
+      call Error ( 'SetProblem'                            &
+                 , 'mode parameter out of bounds'          &
+                 , 'CL__Problem__Burgers__Moving_Front__1D')
+    end select
+
+    this % d = (this % a - this % b) / 2
+
   end subroutine SetProblem
 
   !---------------------------------------------------------------------------
@@ -117,7 +145,7 @@ contains
     class(CL_Operator_1D), intent(in)  :: cl_operator
     real(RNP), contiguous, intent(out) :: u(0:,:,:) !< u⁰(0:po,1:n1,1:nc)
 
-    u(:,:,1) = ExactSolution(this%nu, cl_operator%x, ZERO)
+    u(:,:,1) = ExactSolution(this, this%nu, cl_operator%x, ZERO)
 
   end subroutine GetInitialValues
 
@@ -130,7 +158,7 @@ contains
     real(RNP),             intent(in)  :: t
     real(RNP), contiguous, intent(out) :: u(0:,:,:) !< u(x,t) at mesh points
 
-    u(:,:,1) = ExactSolution(this%nu, cl_operator%x, t)
+    u(:,:,1) = ExactSolution(this, this%nu, cl_operator%x, t)
 
   end subroutine GetExactSolution
 
@@ -145,11 +173,11 @@ contains
     ! left boundary
     select case(this % bc(1))
     case('D')
-      bv(1,1) = ExactSolution(this%nu, this%xb1, t)
+      bv(1,1) = ExactSolution(this, this%nu, this%xb1, t)
     case('N')
-      bv(1,1) = ExactDerivative(this%nu, this%xb1, t)
+      bv(1,1) = ExactDerivative(this, this%nu, this%xb1, t)
     case('S')
-      bv(1,1) = ExactSolution(this%nu, this%xb1, t = ZERO)
+      bv(1,1) = ExactSolution(this, this%nu, this%xb1, t = ZERO)
     case default
       bv(1,1) = 0
     end select
@@ -157,11 +185,11 @@ contains
     ! right boundary
     select case(this % bc(2))
     case('D')
-      bv(1,2) = ExactSolution(this%nu, this%xb2, t)
+      bv(1,2) = ExactSolution(this, this%nu, this%xb2, t)
     case('N')
-      bv(1,2) = ExactDerivative(this%nu, this%xb2, t)
+      bv(1,2) = ExactDerivative(this, this%nu, this%xb2, t)
     case('S')
-      bv(1,2) = ExactSolution(this%nu, this%xb2, t = ZERO)
+      bv(1,2) = ExactSolution(this, this%nu, this%xb2, t = ZERO)
     case default
       bv(1,2) = 0
     end select
@@ -171,19 +199,20 @@ contains
   !-----------------------------------------------------------------------------
   !> Exact solution u(x,t)
 
-  elemental function ExactSolution(nu, x, t) result(u)
+  elemental function ExactSolution(this, nu, x, t) result(u)
+    class(CL_Problem_Burgers_MovingFront_1D), intent(in) :: this
     real(RNP), intent(in) :: nu
     real(RNP), intent(in) :: x
     real(RNP), intent(in) :: t
     real(RNP) :: u
 
     if (nu > 0) then
-      u = ONE - tanh((x + HALF - t) / (2*nu))
+      u = this%c - this%d * tanh((x - this%o - this%c * t) * this%d / (2*nu))
     else
-      if (x < t - HALF) then
-        u = 2
+      if (x < this%c * t + this%o) then
+        u = this % a
       else
-        u = 0
+        u = this % b
       end if
     end if
 
@@ -192,14 +221,16 @@ contains
   !-----------------------------------------------------------------------------
   !> Exact viscous flux q = ν ∂u/∂x(x,t)
 
-  elemental function ExactDerivative(nu, x, t) result(q)
+  elemental function ExactDerivative(this, nu, x, t) result(q)
+    class(CL_Problem_Burgers_MovingFront_1D), intent(in) :: this
     real(RNP), intent(in) :: nu
     real(RNP), intent(in) :: x
     real(RNP), intent(in) :: t
     real(RNP) :: q
 
     if (nu > 0) then
-      q = ONE/(2*nu) * (tanh((x + HALF - t) / (2*nu))**2 - ONE)
+      q = this%d**2 / (2*nu) &
+        * (tanh((x - this%o - this%c*t) * this%d / (2*nu))**2 - ONE)
     else
       q = 0
     end if
@@ -209,4 +240,3 @@ contains
   !=============================================================================
 
 end module CL__Problem__Burgers__Moving_Front__1D
-

@@ -47,6 +47,10 @@ module CL__Operator__1D
     !! - ` 1`  regular (active children)
     !! - ` 0`  closure (frozen children)
     !! - `-1`  none
+    integer, allocatable :: spawned(:)
+    !! switch from active to inactive in the last time step
+    !! - '1'   switched to active
+    !! - '0'   default
     integer, allocatable :: mark(:)       !< element mark
 
 
@@ -102,6 +106,7 @@ contains
     if (allocated(this % Me        ))  deallocate(this % Me        )
     if (allocated(this % activity  ))  deallocate(this % activity  )
     if (allocated(this % refinement))  deallocate(this % refinement)
+    if (allocated(this % spawned   ))  deallocate(this % spawned   )
     if (allocated(this % mark      ))  deallocate(this % mark      )
 
     ! basic initialization .....................................................
@@ -131,6 +136,7 @@ contains
       ! attributes
       allocate(this % activity  (ne), source =  1) ! default: active
       allocate(this % refinement(ne), source = -1) ! default: no refinement
+      allocate(this % spawned   (2*ne), source =  0) ! default
       allocate(this % mark      (ne), source = -1) ! default: no mark
 
     end associate

@@ -366,61 +366,6 @@ contains
 
         call cl_problem % RegularityFilter(cl_operator, u_m)
 
-!### CHECK
-!if (any(u_m(:,:,1) < 0) .or. &
-!    any(u_m(:,:,3) - u_m(:,:,2)**2/(2*max(u_m(:,:,1),epsilon(ONE))) < 0)) then
-!  block
-!    integer :: io
-!    real(RNP) :: rho, rho_v, rho_et, rho_ei, rho_ek, ek, ei
-!    open(newunit=io, file='u_m1.dat')
-!    write(io,'(A)') '# x, rho, rho_v, rho_et, rho_ei, ek, ei'
-!    do k = 1, ne
-!    do i = 0, po
-!      rho    = u_m(i,k,1)
-!      rho_v  = u_m(i,k,2)
-!      rho_et = u_m(i,k,3)
-!      if (abs(rho) > epsilon(ONE)) then
-!        rho_ek = rho_v * rho_v / (2 * rho)
-!        rho_ei = rho_et - rho_ek
-!        ek     = rho_ek / rho
-!        ei     = rho_ei / rho
-!      else
-!        rho_ei = -huge(ONE)
-!        ek     = -huge(ONE)
-!        ei     = -huge(ONE)
-!      end if
-!      write(io,'(99(ES17.9E3,1X))') cl_operator % x(i,k), rho, rho_v, rho_et, rho_ei, ek, ei
-!    end do
-!    end do
-!    close(io)
-!    call cl_problem % RegularityFilter(cl_operator, u_m)
-!    open(newunit=io, file='u_mf.dat')
-!    write(io,'(A)') '# x, rho, rho_v, rho_et, rho_ei, ek, ei'
-!    do k = 1, ne
-!    do i = 0, po
-!      rho    = u_m(i,k,1)
-!      rho_v  = u_m(i,k,2)
-!      rho_et = u_m(i,k,3)
-!      if (abs(rho) > epsilon(ONE)) then
-!        rho_ek = rho_v * rho_v / (2 * rho)
-!        rho_ei = rho_et - rho_ek
-!        ek     = rho_ek / rho
-!        ei     = rho_ei / rho
-!      else
-!        rho_ei = -huge(ONE)
-!        ek     = -huge(ONE)
-!        ei     = -huge(ONE)
-!      end if
-!      write(io,'(99(ES17.9E3,1X))') cl_operator % x(i,k), rho, rho_v, rho_et, rho_ei, ek, ei
-!    end do
-!    end do
-!    close(io)
-!  end block
-!! call Warning('DiffusionSolver', 'u_m invalid')
-!  call Error('DiffusionSolver', 'u_m invalid')
-!end if
-!### CHECK END
-
         call cl_problem % GetConvectionTerm(cl_operator, bv, u_m, r_c)
 
         ! intermediate solution
@@ -442,22 +387,6 @@ contains
           call SetArray(u_d, u_m, multi=.true.)
         else
           call SetArray(u_d, u_0, multi=.true.)
-        end if
-
-        if (log_level > 0) then
-          if (any(ieee_is_nan(u_i))) then
-!### CHECK
-write(*,'(99(G0,X))') 'any(ieee_is_nan(r_c))       =',any(ieee_is_nan(r_c))
-write(*,'(99(G0,X))') 'any(ieee_is_nan(S))         =',any(ieee_is_nan(S))
-write(*,'(99(G0,X))') 'any(ieee_is_nan(F_ex_new))  =',any(ieee_is_nan(F_ex_new(:,:,:,m-1)))
-write(*,'(99(G0,X))') 'any(ieee_is_nan(F_ex(m-1))) =',any(ieee_is_nan(F_ex(:,:,:,m-1)))
-write(*,'(99(G0,X))') 'any(ieee_is_nan(F_ex(m)))   =',any(ieee_is_nan(F_ex(:,:,:,m)))
-write(*,'(99(G0,X))') 'any(ieee_is_nan(u_m))       =',any(ieee_is_nan(u_m))
-write(*,'(99(G0,X))') 'minval(rho_m) =',minval(u_m(:,:,1))
-write(*,'(99(G0,X))') 'minval(e_m)   =',minval((u_m(:,:,3) - u_m(:,:,3)**2/(2*max(u_m(:,:,1),epsilon(ONE))))/u_m(:,:,1))
-!### CHECK END
-            call Error('DiffusionSolver', 'detected NaN in u_i @2')
-          end if
         end if
 
         ! implicit diffusion step
