@@ -252,18 +252,18 @@ program Test_Components_MLSDC
 
         call mlsdc % level(l) % Project_FC(u_xf, u_hc)
 
-        ! filtering
-        allocate(Q_ad(0:p_space_c, 0:p_space_c))
-        call mlsdc % level(l-1) % cl_operator % eop &
-            % Get_Legendre_CosFilter(12, Q_ad)
-        do n = 1, n_time_c
-        do m = 0, m_time_c
-        do e = 1, n_space_c
-          u_hc(:,e,1,m,n) = matmul(Q_ad, u_hc(:,e,1,m,n))
-        end do
-        end do
-        end do
-        deallocate(Q_ad)
+        !! filtering
+        !allocate(Q_ad(0:p_space_c, 0:p_space_c))
+        !call mlsdc % level(l-1) % cl_operator % eop &
+        !    % Get_Legendre_CosFilter(12, Q_ad)
+        !do n = 1, n_time_c
+        !do m = 0, m_time_c
+        !do e = 1, n_space_c
+        !  u_hc(:,e,1,m,n) = matmul(Q_ad, u_hc(:,e,1,m,n))
+        !end do
+        !end do
+        !end do
+        !deallocate(Q_ad)
 
         err_max = maxval(abs( u_hc(:,:,:,m_time_c,n_time_c) &
                                - u_xc(:,:,:,m_time_c,n_time_c)))
