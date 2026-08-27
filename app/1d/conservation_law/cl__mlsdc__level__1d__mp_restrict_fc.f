@@ -32,7 +32,8 @@ contains
 
     associate( iop_x => this % iop_cf_x &
              , iop_t => this % iop_cf_t &
-             , refinement => this % cl_operator % refinement )
+             , refinement => this % cl_operator % refinement &
+             , activity   => this % cl_operator % activity)
 
       ! initialization .........................................................
 
@@ -118,7 +119,7 @@ contains
         do m = 0, mt_f
         do c = 1, nc
         do e = 1, ns_c
-          if (refinement(e) >= 0) then
+          if (activity(e) > 0) then
             r_i(:,e,c,m,n) = matmul(r_f(:,e,c,m,n), iop_x % A(:,:,1))
           end if
         end do
@@ -132,7 +133,7 @@ contains
         do m = 0, mt_f
         do c = 1, nc
         do e = 1, ns_c
-          if (refinement(e) >= 0) then
+          if (activity(e) > 0) then
             r_i(:,e,c,m,n) = matmul(r_f(:,2*e-1,c,m,n), iop_x % A(:,:,1)) &
                            + matmul(r_f(:,2*e  ,c,m,n), iop_x % A(:,:,2))
           end if
@@ -156,15 +157,11 @@ contains
           r_c(:,:,:,0,:) = 0
         end if
         do n = 1  , nt_c
-        do m = o_t, mt_c
         do c = 1  , nc
         do e = 1  , ns_c
-          if (refinement(e) >= 0) then
-            r_c(:,e,c,m,n) = 0
-            do l = o_t, mt_f
-              r_c(:,e,c,m,n) = r_c(:,e,c,m,n) &
-                             + iop_t % A(l-o_t,m-o_t,1) * r_i(:,e,c,l,n)
-            end do
+        do m = 0  , ps_c
+          if (activity(e) > 0) then
+            r_c(m,e,c,o_t:,n) = matmul(r_i(m,e,c,o_t:,n), iop_t % A(:,:,1))
           end if
         end do
         end do
@@ -180,7 +177,7 @@ contains
         do m = o_t, mt_c
         do c = 1  , nc
         do e = 1  , ns_c
-            if (refinement(e) >= 0) then
+            if (activity(e) > 0) then
             n1 = 2 * n - 1
             n2 = 2 * n
             r_c(:,e,c,m,n) = 0

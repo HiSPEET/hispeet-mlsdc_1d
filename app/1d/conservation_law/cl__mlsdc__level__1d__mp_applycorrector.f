@@ -54,12 +54,17 @@ contains
 
       dt_step = dt / n_time
 
-      ! time steps ..............................................................
+      ! time steps .............................................................
 
       Steps: do n = 1, n_time
 
-        t_sub  = cl_sdc % SubintervalPoints(t_0 + (n-1)*dt_step, dt_step)
-        dt_sub = t_sub(1:n_sub) - t_sub(0:n_sub-1)
+        t_sub(0:)  = cl_sdc % SubintervalPoints(t_0 + (n-1)*dt_step, dt_step)
+        dt_sub(1:) = t_sub(1:n_sub) - t_sub(0:n_sub-1)
+
+        ! set initial values for next step
+        if (n > 1) then
+          u(:,:,:,0,n) = u(:,:,:,n_sub,n-1)
+        end if
 
         ! prerequisites for SDC sweeps
         do m = 0, n_sub
@@ -118,11 +123,6 @@ contains
           end do
 
         end do Sweeps
-
-        ! set initial values for next step
-        if (n < n_time) then
-          u(:,:,:,0,n+1) = u(:,:,:,n_sub,n)
-        end if
 
       end do Steps
 

@@ -111,7 +111,6 @@ program Conservation_Law_1L
   logical   :: exists
   integer   :: io, stat
   integer   :: i, k
-
   ! initialization .............................................................
 
   ! greeting
@@ -328,7 +327,8 @@ program Conservation_Law_1L
     do i = 0, po
       err   = u(i,k,:) - u_0(i,k,:)
       err_2 = err_2 + Me(i) * err**2
-      write(io,'(99(ES17.9E3,1X))') cl_operator % x(i,k), u(i,k,:), u_0(i,k,:), err
+      write(io,'(99(ES17.9E3,1X))') &
+          cl_operator % x(i,k), u(i,k,:), u_0(i,k,:), err
     end do
     end do
     close(io)
@@ -343,6 +343,7 @@ program Conservation_Law_1L
     write(*,*)
     write(*,'(2X,A,99(ES12.5,1X))') 't_end  =', t
     write(*,'(2X,A,99(ES12.5,1X))') 't_run  =', t_run
+    write(*,'(2X,A,99(ES12.5,1X))') 'err_max  =', maxval(u - u_0)
     write(*,'(2X,A,99(ES12.5,1X))') 'err_2  =', err_2
 
     open(newunit=io, file=trim(case_name)//'.run')

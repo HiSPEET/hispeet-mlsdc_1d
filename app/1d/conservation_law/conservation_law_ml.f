@@ -2,11 +2,14 @@ program Conservation_Law_ML
   use Kind_Parameters
   use Constants
   use Execution_Control
+  use Error_Estimator
+  use Standard_Element_Operators__1D
 
   use CL__Operator__1D
   use CL__Problem__1D
   use CL__Problem__CNS__Acoustic_Wave__1D
   use CL__Problem__CNS__Shu_Osher__1D
+  use CL__Problem__CNS__Shock_Tube__1D
   use CL__Problem__Convection_Diffusion__Wave_Package__1D
   use CL__Problem__Burgers__Wave_Package__1D
   use CL__Problem__Burgers__Moving_Front__1D
@@ -20,8 +23,10 @@ program Conservation_Law_ML
   use CL__MLSDC__1D
   use CL__MLSDC__Level__1D
   use CL__MLSDC__Variable__1D
-  use CL__MLSDC__Upward_Leg__1D
+  use CL__MLSDC__Cascade__1D
+  use CL__MLSDC__FMG__1D
   use CL__MLSDC__V_Cycle__1D
+  use CL__MLSDC__Check_Adaptivity
 
   implicit none
 
@@ -40,11 +45,12 @@ program Conservation_Law_ML
   !   - 'burgers__wave_package'
   !   - 'burgers__moving_front'
 
-  real(RNP) :: t_start = 0.00   ! start time
-  real(RNP) :: t_end   = 1e-4   ! end time
-  integer   :: nt_max  = -1     ! maximal time steps
+  real(RNP) :: t_start   = 0.00  ! start time
+  real(RNP) :: t_end     = 0.01  ! end time
+  integer   :: nt_max    = -1    ! maximal time steps
+  logical   :: adjust_dt = .false. ! adjust time step to dt = t_end / nt
 
-  namelist/problem_prm/ problem_name, t_start, t_end, nt_max
+  namelist/problem_prm/ problem_name, t_start, t_end, nt_max, adjust_dt
 
   ! declarations: discretization ...............................................
 
@@ -61,8 +67,9 @@ program Conservation_Law_ML
   integer :: n_space (max_n_level) = -1 ! number of elements in space
   integer :: p_time  (max_n_level) = -1 ! polynomial degree of time step
   integer :: n_time  (max_n_level) = -1 ! number of time steps in one slice
+  integer :: n_stage_p (max_n_level) = -1 ! number of SI predictor stages
 
-  namelist/discretization_prm/ p_space, n_space, p_time, n_time
+  namelist/discretization_prm/ p_space, n_space, p_time, n_time, n_stage_p
 
   ! MLSDC
   type(CL_MLSDC_1D)          :: mlsdc
@@ -72,26 +79,58 @@ program Conservation_Law_ML
   class(CL_TimeIntegrator_Options_1D), allocatable :: opt_pre
   class(CL_SDC_Options_1D)           , allocatable :: opt_sdc
 
+  integer :: mg_start    = 1
   integer :: time_method = 2
   integer :: sdc_method  = 2
 
-  namelist/time_integration_prm/ time_method, sdc_method
+  namelist/time_integration_prm/ mg_start, time_method, sdc_method
 
-  type(CL_TimeIntegrator_Options_ISD1_1D) :: opt_pre_isd1
-  type(CL_SDC_Options_Euler_1D)           :: opt_sdc_euler
-  type(CL_SDC_Options_ISD1_1D)            :: opt_sdc_isd1
+  ! to allow for different methods on different levels
+  type(CL_TimeIntegrator_Options_Euler_1D) :: opt_pre_euler
+  type(CL_TimeIntegrator_Options_ISD1_1D)  :: opt_pre_isd1
+  type(CL_SDC_Options_Euler_1D)            :: opt_sdc_euler
+  type(CL_SDC_Options_ISD1_1D)             :: opt_sdc_isd1
 
-  namelist/time_integration_prm/ opt_pre_isd1, opt_sdc_euler, opt_sdc_isd1
+  namelist/time_integration_prm/ opt_pre_euler, opt_pre_isd1 &
+                               , opt_sdc_euler, opt_sdc_isd1
 
   ! auxiliary variables
   type(CL_MLSDC_Variable_1D) :: u_h, u_x
   real(RNP)                  :: t_0, t_1, t
-  !real(RNP), allocatable     :: err_2(:), err(:)
   real(RNP)                  :: err_2, err
   real(RNP)                  :: err_max, t_run, t_run_0
   logical                    :: exists
   integer                    :: io, stat
-  integer                    :: l, nt, i, k, c
+  integer                    :: l, nt, i, k, j, m, po, nc, ne, e, p
+  type(CheckAdaptivity)       :: adapt
+  type(ErrorEstimator)       :: err_est
+  type(level_block), allocatable :: err_embedded(:)
+  type(StandardElementOperators_1D) :: seop
+
+  type :: VL_inv_cache
+    real(RNP), allocatable :: arr(:,:)
+  end type VL_inv_cache
+
+  type(VL_inv_cache), allocatable :: VL_inv(:,:) ! level, direction
+  real(RNP) :: err_2_emb, err_2_s, err_2_t
+
+  ! declarations: adaptivity....................................................
+  logical   :: glob_rf     = .true.
+  logical   :: log_err     = .false.
+  logical   :: prnt_dat    = .false.
+  logical   :: post_smooth = .true.
+  integer   :: pre_sweep   = 1
+  real(RNP) :: refine
+  real(RNP) :: coarsen
+  integer   :: N
+  integer   :: decay
+  integer   :: err_est_switch
+
+  namelist/adaptivity_prm/ glob_rf, log_err, prnt_dat, post_smooth &
+                         , pre_sweep, refine, coarsen, N, decay, err_est_switch
+
+  character(len=32) :: t_str, l_str
+  character(len=128) :: filename
 
   ! initialization .............................................................
 
@@ -111,12 +150,16 @@ program Conservation_Law_ML
     read(io, nml = problem_prm)
     read(io, nml = discretization_prm)
     read(io, nml = time_integration_prm)
+    read(io, nml = adaptivity_prm)
     close(io)
   end if
 
   nt = nint((t_end-t_start) / dt_slab)
   if (nt_max >= 0) then
     nt = min(nt, nt_max)
+  end if
+  if (adjust_dt .and. nt > 0) then
+    dt_slab = t_end / nt
   end if
 
   ! MLSDC options
@@ -133,6 +176,7 @@ program Conservation_Law_ML
     else
       mlsdc_opt % q_conv  (l) = p_space(l)
     end if
+    mlsdc_opt % n_stage_p (l) = n_stage_p(l)
   end do
   write(*,*)
   write(*,'(A,99I5)') 'n_level = ', mlsdc_opt % n_level
@@ -157,6 +201,9 @@ program Conservation_Law_ML
   case('cns__acoustic_wave')
     write(*,'(A)') 'Initializing CNS acoustic wave problem'
     allocate(CL_Problem_CNS_AcousticWave_1D :: cl_problem)
+  case('cns__shock_tube')
+    write(*,'(A)') 'Initializing CNS shock tube problem'
+    allocate(CL_Problem_CNS_ShockTube_1D :: cl_problem)
   case('cns__shu_osher')
     write(*,'(A)') 'Initializing CNS Shu-Osher problem'
     allocate(CL_Problem_CNS_ShuOsher_1D :: cl_problem)
@@ -164,17 +211,17 @@ program Conservation_Law_ML
     call Error('Conservation_Law', 'Invalid problem name')
   end select
 
-  ! convdiff
   call cl_problem % SetProblem(case_name)
-  ! burgers
-  !call cl_problem % SetProblem()
 
   ! predictor options (ISD1, so far)
   select case(time_method)
+  case(1)
+    allocate(CL_TimeIntegrator_Options_Euler_1D :: opt_pre)
+    opt_pre = opt_pre_euler
   case(2)
     allocate(CL_TimeIntegrator_Options_ISD1_1D :: opt_pre)
     opt_pre = opt_pre_isd1
-  end select 
+  end select
 
   ! SDC options (ISD1 and Euler so far)
   select case(sdc_method)
@@ -204,81 +251,273 @@ program Conservation_Law_ML
   write(*,'(A)') repeat('=',80)
   write(*,*)
 
-  call cl_problem % GetInitialValues( mlsdc % level(1) % cl_operator     &
-                                    , u_h   % level(1) % val(:,:,:,0,1)  )
-
-  print*, u_h%level(1)%val(1,1,1,0,1)
-
-  call cpu_time(t_run_0)
-
   t = t_0
   k = 1
 
+  ! initial values
+  if (cl_problem % HasExactSolution()) then
+    do l = 1, n_level
+      call GetExactSolution(mlsdc%level(l), t, t+dt_slab, u_x%level(l)%val)
+      u_h%level(l)%val(:,:,:,0,1) =  u_x%level(l)%val(:,:,:,0,1)
+    end do
+  else
+    do l = 1, n_level
+      call cl_problem % GetInitialValues( &
+          mlsdc % level(l) % cl_operator, u_h % level(l) % val(:,:,:,0,1))
+      if (cl_problem % limiting_initial) then
+        if (cl_problem % limiting_method == 1) then
+          call cl_problem % MomentLimiter( &
+              mlsdc % level(l) % cl_operator &
+            , u_h % level(l) % val(:,:,:,0,1))
+        end if
+      end if
+    end do
+  end if
+
+  if (log_err) then
+    allocate(VL_inv(n_level,2))
+    do l = 1, n_level
+      associate( nodes => mlsdc % level(l) % cl_sdc % nodes &
+               , po    => mlsdc_opt % p_space(l)            &
+               , mt    => mlsdc % level(l) % m_time         )
+
+        po = ubound(u_h % level(l) % val, 1)
+        mt = ubound(u_h % level(l) % val, 4)
+
+        allocate(VL_inv(l,1) % arr(0:po,0:po))
+        seop = StandardElementOperators_1D(po, 'L')
+        call seop % Get_Inverse_Legendre_VDM(VL_inv(l,1) % arr)
+
+        allocate(VL_inv(l,2) % arr(0:mt,0:mt))
+        seop = StandardElementOperators_1D(mt, nodes)
+        call seop % Get_Inverse_Legendre_VDM(VL_inv(l,2) % arr)
+
+      end associate
+    end do
+  end if
+
+  call cpu_time(t_run_0)
+
   do i = 1, nt
 
-    ! upward leg
-    call CL_MLSDC_Upward_Leg_1D(mlsdc, t, dt_slab, u_h)
+    if (cl_problem % HasExactSolution()) then
+      do l = 1, n_level
+        call GetExactSolution(mlsdc%level(l), t, t+dt_slab, u_x%level(l)%val)
+      end do
+    end if
 
-    ! check converged
-    
-    ! enter v cycle
-    call CL_MLSDC_V_Cycle_1D(mlsdc, t, dt_slab, 1, 1, n_coarse, n_cycle, u_h, u_x)
+    select case(mg_start)
 
-  !  if (i<nt) then 
-  !    ! set new initial value for the coarse grid
-  !    u_h%level(1)%val(:,:,:,0 ,1 ) = u_h%level(1)%val(:,:,:                 &
-  !                                                  ,mlsdc%level(1)%m_time &
-  !                                                  ,n_time(1)             ) 
-  !    u_h%level(1)%val(:,:,:,1:,2:) = 0
-  !  end if 
+    case(0)
 
-    ! Update t
+      ! Constant start
+      do l = 1, n_level
+        do j = 1, mlsdc % level(l) % n_time
+        do m = 0, mlsdc % level(l) % m_time
+          u_h%level(l)%val(:,:,:,m,j) = u_h%level(l)%val(:,:,:,0,1)
+        end do
+        end do
+      end do
+
+    case(1)
+
+      ! Predictor start
+      do l = 1, n_level
+      associate( u_h => u_h % level(l) % val )
+        call mlsdc%level(l)%ApplyPredictor(dt_slab, t, u_h)
+      end associate
+      end do
+
+    case(2)
+
+      ! Cascade start
+      call CL_MLSDC_Cascade_1d(mlsdc, t, dt_slab, 1, u_h)
+
+    case(3)
+
+      ! FMG start
+      call CL_MLSDC_FMG_1D( mlsdc, t, dt_slab, 1, 2, n_coarse &
+                          , post_smooth, u_h, u_x              )
+
+    end select
+
+    call CL_MLSDC_V_Cycle_1D( mlsdc, t, dt_slab, pre_sweep, 1, n_coarse &
+                            , n_cycle, u_h, u_x, post_smooth             &
+                            , err_embedded=err_embedded                  )
+
+    ! spread initial condition to the remaining collocation nodes
+    if (i < nt) then
+      do l = 1, n_level
+        associate( u_h => u_h   % level(l) % val    &
+                 , mt  => mlsdc % level(l) % m_time )
+
+          do m = 0, mt
+          do j = 1, n_time(l)
+            u_h(:,:,:,m ,j) = u_h(:,:,:,mt,n_time(l))
+          end do
+          end do
+
+        end associate
+      end do
+    end if
+
+    ! update time
     t = t + dt_slab
-    
-    if (10 * (t-t_0) >= k * (t_end-t_start)) then
-      write(*,'(2X,I3,"%")') 10*k
+
+    if (prnt_dat) then
+      ! print data files for every time step
+      do l = 1, n_level
+        write(t_str, '(F10.3)') t
+        write(l_str, '(I10)')   l
+        t_str = adjustl(t_str)
+        l_str = adjustl(l_str)
+        filename = trim(case_name) // '_lvl' // trim(l_str) // '_t' &
+                 // trim(t_str) // '.dat'
+        open(newunit=io, file=trim(filename))
+        associate( u_h => u_h       % level  (l) % val                     &
+                 , u_x => u_x       % level  (l) % val                     &
+                 , ne  => mlsdc_opt % n_space(l)                           &
+                 , po  => mlsdc_opt % p_space(l)                           &
+                 , mt  => mlsdc     % level  (l) % m_time                  &
+                 , nt  => mlsdc_opt % n_time (l)                           &
+                 , act => mlsdc % level(l) % cl_operator % activity       &
+                 , ref => mlsdc % level(l) % cl_operator % refinement     )
+        write(io,'(A)') '# x, activity, u, u_ex, err'
+        do e = 1, ne
+        do p = 0, po
+          err = u_h(p,e,1,mt,nt) - u_x(p,e,1,mt,nt)
+          if(l==1) then
+            write(io,'(1(ES17.9E3,1X),I10,1X,3(ES17.9E3,1X))') &
+                mlsdc % level(l) % cl_operator % x(p,e), ref(e) &
+              , u_h(p,e,1,mt,nt), u_x(p,e,1,mt,nt), err
+          else
+            write(io,'(1(ES17.9E3,1X),I10,1X,3(ES17.9E3,1X))') &
+                mlsdc % level(l) % cl_operator % x(p,e), act(e) &
+              , u_h(p,e,1,mt,nt), u_x(p,e,1,mt,nt), err
+          end if
+        end do
+        end do
+        end associate
+        close(io)
+      end do
+    end if
+
+    if (log_err) then
+      do l = 1, n_level
+        write(t_str, '(F10.3)') t
+        write(l_str, '(I10)')   l
+        t_str = adjustl(t_str)
+        l_str = adjustl(l_str)
+        filename = trim(case_name) // '_lvl' // trim(l_str) // '_t' &
+                 // trim(t_str) // '_err.dat'
+        open(newunit=io, file=trim(filename))
+
+        associate( u_h      => u_h % level(l) % val                   &
+                 , ne       => mlsdc_opt % n_space(l)                 &
+                 , po       => mlsdc_opt % p_space(l)                 &
+                 , mt       => mlsdc % level(l) % m_time              &
+                 , nt       => mlsdc_opt % n_time(l)                  &
+                 , Me       => mlsdc % level(l) % cl_operator % Me    &
+                 , dx       => mlsdc % level(l) % cl_operator % dx    &
+                 , nodes    => mlsdc % level(l) % cl_sdc % nodes      &
+                 , VL_inv_s => VL_inv(l,1) % arr                      &
+                 , VL_inv_t => VL_inv(l,2) % arr                      )
+
+          write(io,*) '# ne, err_est'
+          do e = 1, ne
+            call err_est % Error_Est_1D( u_h(:,e,1,mt,nt), N, decay &
+                                       , .false., 'L', VL_inv_s      )
+            err_2_s = sqrt(dx / 2) * err_est % err_est
+
+            err_2_t = 0
+            do p = 0, po
+              call err_est % Error_Est_1D( u_h(p,e,1,:,nt), N, decay &
+                                         , .true., nodes, VL_inv_t    )
+              err_2_t = err_2_t + Me(p) * err_est % err_est**2
+            end do
+            err_2_t = sqrt(err_2_t)
+
+            err_2_emb = 0
+            do p = 0, po
+              err_2_emb = err_2_emb + Me(p) * err_embedded(l) % u(p,e,1)**2
+            end do
+            err_2_t = max(err_2_t, sqrt(err_2_emb))
+
+            err_2 = sqrt(err_2_s**2 + err_2_t**2)
+            write(io,*) e, err_2
+          end do
+
+        end associate
+        close(io)
+      end do
+    end if
+
+    do l = 1, n_level
+      mlsdc % level(l) % cl_operator % spawned = 0
+    end do
+
+
+    if (.not. glob_rf) then
+      if (i == 1) then
+        do l = 2, n_level
+          mlsdc % level(l)   % cl_operator % activity   = -1
+          mlsdc % level(l-1) % cl_operator % refinement = -1
+        end do
+      end if
+      if (i < nt) then
+        call adapt % Check_Adaptivity( mlsdc, mlsdc_opt, refine    &
+                                    , coarsen, N, decay            &
+                                    , dt_slab, u_h , u_x           &
+                                    , err_est_switch, err_embedded )
+      end if
+    end if
+    if (10 * (t - t_0) >= k * (t_end - t_start)) then
+      write(*,'(2X,I3,"%")') 10 * k
       k = k + 1
     end if
 
-  end do 
+  end do
 
   call cpu_time(t_run)
 
   ! evaluation and output of results ...........................................
 
-  associate( u_h => u_h       % level  (n_level) % val              &
-           , u_x => u_x       % level  (n_level) % val              &
-           , ne  => mlsdc_opt % n_space(n_level)                    &
-           , po  => mlsdc_opt % p_space(n_level)                    &
-           , mt  => mlsdc     % level  (n_level) % m_time           &
-           , nt  => mlsdc_opt % n_time (n_level)                    &
-           , Me  => mlsdc     % level  (n_level) % cl_operator % Me &
-           , nc  => mlsdc     % level  (n_level) % cl_problem  % nc )
+  do l = n_level, 1, -1
+    associate( u_h => u_h       % level  (l) % val              &
+             , u_x => u_x       % level  (l) % val              &
+             , ne  => mlsdc_opt % n_space(l)                    &
+             , po  => mlsdc_opt % p_space(l)                    &
+             , mt  => mlsdc     % level  (l) % m_time           &
+             , nt  => mlsdc_opt % n_time (l)                    &
+             , Me  => mlsdc     % level  (l) % cl_operator % Me &
+             , nc  => mlsdc     % level  (l) % cl_problem  % nc &
+             , act => mlsdc     % level  (l) % cl_operator % activity)
 
-    ! set exact solution for now
-    do l = 1, n_level
-      call GetExactSolution( mlsdc%level(l), t_start, t_end, u_x)
-    end do
+      ! set an exact solution finest level and last step
+      if (cl_problem % HasExactSolution()) then
+        call GetExactSolution(mlsdc%level(l), t-dt_slab, t, u_x)
+      else
+        u_x = u_h +1
+      end if
 
-    open(newunit=io, file='conservation_law_ml.dat')
-    do k = 1, ne
-    do i = 0, po
-      err   = u_h(i, k, 1, mt, nt) - u_x(i, k, 1, mt, nt)
-      err_2 = err_2 + Me(i) * err**2
-      !do c = 1,nc
-       ! write(io,'(ES17.9E3,1X,ES17.9E3)') mlsdc%level(n_level) % cl_operator % x(i,k), u_h(i,k,nc,mt,nt)
-       write(io,'(ES17.9E3,1X,ES17.9E3)') mlsdc%level(n_level) % cl_operator % x(i,k), u_h(i,k,1,mt,nt) 
-     !end do
-    end do
-    end do
-    err_max = maxval(abs(u_h(:,:,:,mt,nt) - u_x(:,:,:,mt,nt)))
-    close(io)
- 
-    write(*,'(2X,A,99(ES12.5,1X))') 't_run  =', t_run  - t_run_0
-    write(*,'(2X,A,I3,A,ES10.3)') 'Error on level ',n_level,': err_2 =',sqrt(err_2)
-    write(*,'(2X,A,I3,A,ES10.3)') 'Error on level ',n_level,': err_max =',err_max
+      err_2 = 0
+      do k = 1, ne
+      do i = 0, po
+        if(act(k)>0) then
+          err   = u_h(i, k, 1, mt, nt) - u_x(i, k, 1, mt, nt)
+          err_2 = err_2 + Me(i) * err**2
+        end if
+      end do
+      end do
 
-  end associate
+      if (l == n_level) then
+        write(*,'(2X,A,99(ES12.5,1X))') 't_run  =', t_run - t_run_0
+      end if
+      write(*,'(2X,A,I3,A,ES10.3)') &
+          'Error on level ', l, ': err_2 =', sqrt(err_2)
+
+    end associate
+  end do
 
 contains
 

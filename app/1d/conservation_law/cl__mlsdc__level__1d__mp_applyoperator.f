@@ -12,12 +12,13 @@ contains
   !-----------------------------------------------------------------------------
   !> Application of Operator v = L(u)
 
-  module subroutine ApplyOperator(this, dt, t_0, u, r)
+  module subroutine ApplyOperator(this, dt, t_0, u, r, ref)
     class(CL_MLSDC_Level_1D), intent(in) :: this
     real(RNP), intent(in)  :: dt             !< size of the time slice
     real(RNP), intent(in)  :: t_0            !< start time of the slice
     real(RNP), intent(in)  :: u(0:,:,:,0:,:) !< approximate solution
     real(RNP), intent(out) :: r(0:,:,:,0:,:) !< u after operator applied
+    logical, optional, intent(in) :: ref
 
     real(RNP), allocatable, save :: t(:)       ! subinterval time nodes
     real(RNP), allocatable, save :: f(:)       ! RHS
@@ -27,12 +28,15 @@ contains
     real(RNP), allocatable, save :: bv(:,:)    ! boundary values
 
     real(RNP) :: dt_step
-    integer   :: nc, ns, nt, ps, pt, mt, ot
+    integer   :: nc, ns, nt, ps, mt, pt, ot
     integer   :: e, i, k, m, n
+    logical, allocatable :: mask(:)
 
     associate( cl_problem  => this % cl_problem  &
              , cl_operator => this % cl_operator &
-             , cl_sdc      => this % cl_sdc      )
+             , cl_sdc      => this % cl_sdc      &
+             , refinement  => this % cl_operator % refinement &
+             , activity    => this % cl_operator % activity   )
 
       ! initialization .........................................................
 
@@ -42,18 +46,6 @@ contains
       nc = ubound(u, 3)
       mt = ubound(u, 4)
       nt = ubound(u, 5)
-
-      ! polynomial degree in time and offset collocation points
-      select case(this % cl_sdc % nodes)
-      case('RR')
-        ! Radau-right
-        pt = mt - 1
-        ot = 1
-      case('E','L')
-        ! equidistant of Lobatto points
-        pt = mt
-        ot = 0
-      end select
 
       ! work space
       allocate(t(0:mt))
@@ -65,6 +57,13 @@ contains
 
       dt_step = dt / nt
 
+      ! initialize the initial-node residual
+      if (ref) then
+        allocate(mask(ns), source = activity > 0)
+      else
+        allocate(mask(ns), source = refinement > 0)
+      end if
+
       ! residual
       associate(Me => cl_operator % Me)
         r(:,:,:,0,:) = 0
@@ -72,7 +71,11 @@ contains
         do m = 1, mt
         do k = 1, nc
         do e = 1, ns
-          r(:,e,k,m,n) = Me * (u(:,e,k,m,n) - u(:,e,k,m-1,n))
+          if(mask(e)) then
+            r(:,e,k,m,n) = Me * (u(:,e,k,m,n) - u(:,e,k,m-1,n))
+          else
+            r(:,e,k,m,n) = 0
+          end if
         end do
         end do
         end do
@@ -97,10 +100,12 @@ contains
           associate(Me => cl_operator % Me, w_nn => cl_sdc % w_nn)
             do k = 1, nc
             do e = 1, ns
-              f = r_c(:,e,k) + r_d(:,e,k) + Me * f_s(:,e,k)
-              do m = 1, mt
-                r(:,e,k,m,n) = r(:,e,k,m,n) - dt_step * w_nn(m,i) * f
-              end do
+              if(mask(e)) then
+                f = r_c(:,e,k) + r_d(:,e,k) + Me * f_s(:,e,k)
+                do m = 1, mt
+                  r(:,e,k,m,n) = r(:,e,k,m,n) - dt_step * w_nn(m,i) * f
+                end do
+              end if
             end do
             end do
           end associate
@@ -108,7 +113,7 @@ contains
         end do
       end do
 
-      deallocate(t, f, r_c, r_d, f_s, bv)
+      deallocate(t, f, r_c, r_d, f_s, bv, mask)
 
     end associate
 

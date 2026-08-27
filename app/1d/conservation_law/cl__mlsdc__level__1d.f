@@ -34,6 +34,7 @@ module CL__MLSDC__Level__1D
     integer :: p_time   !< polynomial degree in time
     integer :: m_time   !< number of subintervals per time step
     integer :: n_time   !< number of steps in time
+    integer :: n_stage  !< number of SI stages
 
     ! discretization and solvers ...............................................
 
@@ -76,6 +77,7 @@ module CL__MLSDC__Level__1D
     integer :: n_space = -1 !< number of elements in space
     integer :: p_time  = -1 !< polynomial degree in time
     integer :: n_time  = -1 !< number of steps in time
+    integer :: n_stage = -1 !< number of SI predictor stages
 
     type(CL_Operator_Options_1D) :: cl_operator
 
@@ -120,12 +122,13 @@ module CL__MLSDC__Level__1D
     !---------------------------------------------------------------------------
     !> Application of the operator
 
-    module subroutine ApplyOperator(this, dt, t_0, u, r)
+    module subroutine ApplyOperator(this, dt, t_0, u, r, ref)
       class(CL_MLSDC_Level_1D), intent(in) :: this
       real(RNP), intent(in)  :: dt             !< size of the time slice
       real(RNP), intent(in)  :: t_0            !< start time of the slice
       real(RNP), intent(in)  :: u(0:,:,:,0:,:) !< approximate solution
       real(RNP), intent(out) :: r(0:,:,:,0:,:) !< u after operator applied
+      logical, optional, intent(in) :: ref
     end subroutine ApplyOperator
 
     !---------------------------------------------------------------------------
@@ -147,7 +150,7 @@ module CL__MLSDC__Level__1D
       class(CL_MLSDC_Level_1D), intent(in) :: this !< coarse level
       real(RNP), intent(in)    :: u_c(0:,:,:,0:,:) !< coarse solution variable
       real(RNP), intent(inout) :: u_f(0:,:,:,0:,:) !< fine solution variable
-      logical,   intent(in)    :: complete         !< T/F for all/refined elements
+      logical,   intent(in)    :: complete !< T/F for all/refined elements
     end subroutine Interpolate_CF
 
     !---------------------------------------------------------------------------
@@ -211,6 +214,7 @@ contains
     this % n_space = opt % n_space
     this % p_time  = opt % p_time
     this % n_time  = opt % n_time
+    this % n_stage = opt % n_stage
 
     ! discretization and solvers ...............................................
 
@@ -225,6 +229,9 @@ contains
     end select
 
     this % m_time = this % cl_sdc % n_sub
+
+    this % cl_sdc % diffusion_r_red  = 1e-10   !< residual reduction
+    this % cl_sdc % diffusion_r_max  = 1e-12   !< max residual
 
     ! default: all elements refined if not top
     if (.not. this % is_top) then

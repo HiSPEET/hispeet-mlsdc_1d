@@ -35,7 +35,8 @@ contains
 
     associate( iop_x => this % iop_cf_x &
              , iop_t => this % iop_cf_t &
-             , refinement => this % cl_operator % refinement )
+             , refinement => this % cl_operator % refinement &
+             , spawned    => this % cl_operator % spawned    )
 
       ! initialization .........................................................
 
@@ -106,19 +107,9 @@ contains
       end if
 
       ! workspace
-      allocate(u_i(0:ps_f,1:ns_f,nc,0:mt_c,1:nt_c))
+      allocate(u_i(0:ps_f,1:ns_f,nc,0:mt_c,1:nt_c), source = ZERO)
       allocate(eval_elem_c(ns_c), source = complete)
       allocate(eval_elem_f(ns_f), source = complete)
-
-      ! identify elements to be evaluated
-      if (.not. complete) then
-        do e = 1, ns_c
-          if (refinement(e) < 0) cycle
-          eval_elem_c(e      ) = .true.
-          eval_elem_f(e*2 - 1) = .true.
-          eval_elem_f(e*2    ) = .true.
-        end do
-      end if
 
       ! spatial interpolation ..................................................
 
@@ -129,6 +120,15 @@ contains
         u_i = u_c
 
       case(1)
+
+        ! identify elements to be evaluated
+        if (.not. complete) then
+          do e = 1, ns_c
+            if (refinement(e) < 0) cycle
+            eval_elem_c(e      ) = .true.
+            eval_elem_f(e      ) = .true.
+          end do
+        end if
 
         ! ns_f = ns_c
         do n = 1, nt_c
@@ -144,6 +144,16 @@ contains
         end do
 
       case(2)
+
+       ! identify elements to be evaluated
+        if (.not. complete) then
+          do e = 1, ns_c
+            if (refinement(e) < 0) cycle
+            eval_elem_c(e      ) = .true.
+            eval_elem_f(e*2 - 1) = .true.
+            eval_elem_f(e*2    ) = .true.
+          end do
+        end if
 
         ! ns_f = 2 * ns_c
         do n = 1, nt_c
@@ -175,10 +185,13 @@ contains
         do n = 1, nt_c
 
           ! inject boundary values (m = 0, mt)
+          ! preserve the initial collocation point
           do c = 1, nc
           do e = 1, ns_f
             if (eval_elem_f(e)) then
-              u_f(:,e,c, 0    ,n) = u_i(:,e,c, 0    ,n)
+              if (spawned(e)>0) then
+                u_f(:,e,c, 0    ,n) = u_i(:,e,c, 0    ,n)
+              end if
               u_f(:,e,c, mt_f ,n) = u_i(:,e,c, mt_c ,n)
             end if
           end do
@@ -207,25 +220,14 @@ contains
         do n = 1, nt_c
 
           ! left boundary values (m = 0)
-          if (n == 1) then
-            ! inject left boundary values interpolated from coarse mesh
-            do c = 1, nc
-            do e = 1, ns_f
-              if (eval_elem_f(e)) then
-                u_f(:,e,c,0,1) = u_i(:,e,c,0,1)
-              end if
-            end do
-            end do
-          else
-            ! adopt right boundary value from preceding step
-            do c = 1, nc
-            do e = 1, ns_f
-              if (eval_elem_f(e)) then
-                u_f(:,e,c,0,n) = u_f(:,e,c,mt_f,n-1)
-              end if
-            end do
-            end do
-          end if
+          ! adopt right boundary value from preceding step
+          do c = 1, nc
+          do e = 1, ns_f
+            if (eval_elem_f(e)) then
+              u_f(:,e,c,0,n) = u_f(:,e,c,mt_f,n-1)
+            end if
+          end do
+          end do
 
           ! interior values
           do m = 1, mt_f

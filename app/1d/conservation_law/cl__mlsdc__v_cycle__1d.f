@@ -5,13 +5,18 @@
 !===============================================================================
 
 module CL__MLSDC__V_Cycle__1D
+
   use Kind_Parameters
   use CL__MLSDC__1D
   use CL__MLSDC__Variable__1D
   implicit none
   private
 
-  public :: CL_MLSDC_V_Cycle_1D
+  type :: level_block
+    real(RNP), allocatable :: u(:,:,:)
+  end type level_block
+
+  public :: CL_MLSDC_V_Cycle_1D, level_block
 
 contains
 
@@ -20,11 +25,12 @@ contains
   !> Variable names:
   !> P before a variable name indicates a projected variable
   !> R before a variable name indicates a restricted variable
-  !> I bevore a variable name indicates an interpolated variable
+  !> I before a variable name indicates an interpolated variable
   !> Index f indicates the finer grid of the iteration
   !> Index c indicates the coarser grid of the iteration
 
-  subroutine CL_MLSDC_V_Cycle_1D(mlsdc, t, dt, n_s1, n_s2, n_coarse, n_cycle, u, u_x)
+  subroutine CL_MLSDC_V_Cycle_1D(mlsdc, t, dt, n_s1, n_s2, n_coarse, n_cycle &
+                                , u, u_x, post_smooth, fmgl, err_embedded)
     class(CL_MLSDC_1D), intent(in) :: mlsdc
     real(RNP), intent(in) :: t        !< start time
     real(RNP), intent(in) :: dt       !< thickness of time slab
@@ -34,6 +40,10 @@ contains
     integer,   intent(in) :: n_cycle  !< number of cycles to perform
     class(CL_MLSDC_Variable_1D), intent(inout) :: u   !< approximate solution
     class(CL_MLSDC_Variable_1D), intent(in)    :: u_x !< exact solution
+    logical                    , intent(in)    :: post_smooth
+    integer, optional          , intent(in)    :: fmgl !< FMG top level
+    type(level_block), allocatable, intent(out), optional :: err_embedded(:)
+      !! embedded error
 
     ! internal variables .......................................................
 
@@ -41,7 +51,10 @@ contains
     type(CL_MLSDC_Variable_1D), allocatable, save :: r   ! residual
     type(CL_MLSDC_Variable_1D), allocatable, save :: v   ! auxiliary
 
-    integer :: c, l, l_top
+    logical,   allocatable, save :: mask(:)
+    integer :: c, l, l_top, i, j, nc
+    integer :: ne_c, ne_f
+    integer :: po, ne, mt, nt
 
     ! initialization ...........................................................
 
@@ -50,13 +63,31 @@ contains
       if (mlsdc % level(l_top) % is_top) exit
     end do
 
+    if (present(err_embedded)) then
+      allocate(err_embedded(l_top))
+      do l = 1, l_top
+        po = ubound(u % level(l) % val, 1)
+        ne = ubound(u % level(l) % val, 2)
+        nc = ubound(u % level(l) % val, 3)
+        allocate(err_embedded(l) % u(0:po,1:ne,1:nc), source = 0.0_RNP)
+      end do
+    end if
+
     g   = CL_MLSDC_Variable_1D(mlsdc)
     r   = CL_MLSDC_Variable_1D(mlsdc)
     v   = CL_MLSDC_Variable_1D(mlsdc)
 
+    ! Top level if FMG start
+    if (present(fmgl)) then
+      l_top = fmgl
+    end if
+
     do c = 1, n_cycle
 
-      ! fine to coarse ...........................................................
+      ! fine to coarse .........................................................
+
+      ! set FAS RHS to zero for top level
+      g % level(l_top) % val = 0.
 
       do l = l_top, 2, -1
         associate( r_f  => r % level(l  ) % val &
@@ -64,41 +95,39 @@ contains
                  , g_f  => g % level(l  ) % val &
                  , g_c  => g % level(l-1) % val &
                  , Pu_f => v % level(l-1) % val &
-                 , u_f  => u % level(l  ) % val )
-    
-          ! set FAS RHS to zero for top level
-          if (l == l_top) then
-            g_f = 0.
-          end if
+                 , u_f  => u % level(l  ) % val &
+                 , u_c  => u % level(l-1) % val)
 
           ! pre-smoothing
           call mlsdc % level(l) % ApplyCorrector(dt, t, g_f, u_f, n_s1)
 
-          ! provide exact solution on level 2 and 3
-!          if(l == 3) u_f = u_x % level(3) % val
-!          if(l == 2) u_f = u_x % level(2) % val
-
           ! get residual on fine grid
+          ! set r_f and Rr_f to zero to avoid errors for local refinement
+          r_f  = 0
+          Rr_f = 0
           ! r_f = g_f - L(u_f)
           call mlsdc % level(l) % GetResidual(dt, t, g_f, u_f, r_f)
           ! restrict residual to coarse level
           call mlsdc % level(l-1) % Restrict_FC(r_f, Rr_f)
 
-          ! restrict fine solution
+
+          ! account for boundary conditions in inactive or frozen elements
+          Pu_f = u_c
           call mlsdc % level(l) % Project_FC(u_f, Pu_f)
+
           ! where regular refinement condition
           ! g_c = L(Pu_f)
-          call mlsdc % level(l-1) % ApplyOperator(dt, t, Pu_f, g_c)
+          call mlsdc % level(l-1) % ApplyOperator(dt, t, Pu_f, g_c, .false.)
 
           ! compute FAS RHS g (= f^ for Brandt)
           ! Gl. 8.5b in Multigrid techniques (1984, Achi Brandt)
-          ! g_c = L(Pu_f)) + R(g_f - L(u_f))
+          ! g_c = F(Pu_f)) + R(g_f - F(u_f))
           g_c = g_c + Rr_f
 
         end associate
       end do
 
-      ! coarse solution ..........................................................
+      ! coarse solution ........................................................
 
       associate( g_c => g % level(1) % val &
                , u_c => u % level(1) % val )
@@ -107,7 +136,7 @@ contains
 
       end associate
 
-      ! coarse to fine ...........................................................
+      ! coarse to fine .........................................................
 
       do l = 2, l_top
         associate( g     => g % level(l  ) % val &
@@ -115,25 +144,97 @@ contains
                  , Iv_cr => r % level(l  ) % val &
                  , Pu_f  => v % level(l-1) % val &
                  , u_f   => u % level(l  ) % val &
-                 , u_c   => u % level(l-1) % val )
+                 , u_c   => u % level(l-1) % val &
+                 , activity => mlsdc % level(l) % cl_operator % activity &
+                 , refinement => mlsdc % level(l-1) % cl_operator % refinement)
+
+          ne_c = ubound(u_c, 2)
+          ne_f = ubound(u_f, 2)
+          nc   = ubound(u_f, 3)
+          
+          ! activity mask
+          allocate(mask(ne_c), source = refinement > 0)
 
           ! where regular refinement condition
           ! calculate correction v_cr
-          v_cr = u_c - Pu_f
+          do i = 1, ne_c
+            if (mask(i)) then
+              v_cr(:,i,:,:,:) = u_c(:,i,:,:,:) - Pu_f(:,i,:,:,:)
+            else
+              v_cr(:,i,:,:,:) = u_c(:,i,:,:,:)
+            end if
+          end do
 
+          deallocate(mask)
           ! interpolate to finer grid
-          call mlsdc % level(l-1) % Interpolate_CF(v_cr, Iv_cr, complete=.true.)
+          call mlsdc % level(l-1) % Interpolate_CF( v_cr, Iv_cr &
+                                                  , complete=.false. )
 
-          ! u_NEW
-          u_f = u_f + Iv_cr
+          allocate(mask(ne_f), source = activity > 0)
+          ! apply the interpolated coarse-grid correction
+          do i = 1, ne_f
+            if (mask(i)) then
+              u_f(:,i,:,:,:) = u_f(:,i,:,:,:) + Iv_cr(:,i,:,:,:)
+            else
+              u_f(:,i,:,:,:) = Iv_cr(:,i,:,:,:)
+            end if
+          end do
 
-          if (l /= l_top .or. (l == l_top .and. c == n_cycle)) then
+          ! reconstruct omitted initial nodes
+          ! TODO: move into Interpolate_CF
+          deallocate(mask)
+          allocate(mask(ne_c), source = refinement > 0)
+          do i = 1, ne_c
+            if (.not. mask(i)) then
+              do j = 1, nc
+                select case(mlsdc % level(l-1) % iop_cf_x % mode)
+                case(0)
+                  u_f(:,i,j,0,1) = u_c(:,i,j,0,1)
+                case(1)
+                  u_f(:,i,j,0,1) = matmul( &
+                      mlsdc % level(l-1) % iop_cf_x % A(:,:,1) &
+                    , u_c(:,i,j,0,1))
+                case(2)
+                  u_f(:,2*i-1,j,0,1) = matmul( &
+                      mlsdc % level(l-1) % iop_cf_x % A(:,:,1) &
+                    , u_c(:,i,j,0,1))
+                  u_f(:,2*i,j,0,1) = matmul( &
+                      mlsdc % level(l-1) % iop_cf_x % A(:,:,2) &
+                    , u_c(:,i,j,0,1))
+                end select
+              end do
+            end if
+          end do
+
+          if (l /= l_top .or. &
+              l == l_top .and. c == n_cycle .and. post_smooth) then
+            ! g has to be zero on finest level
             call mlsdc % level(l) % ApplyCorrector(dt, t, g, u_f, n_s2)
-          endif
+          end if
 
+          deallocate(mask)
         end associate
       end do
-      
+
+      if (present(err_embedded) .and. n_cycle > 1) then
+        ! estimate the error from the last two cycles
+        if (c == n_cycle - 1) then
+          do l = 1, l_top
+            mt = ubound(u % level(l) % val, 4)
+            nt = ubound(u % level(l) % val, 5)
+            err_embedded(l) % u = u % level(l) % val(:,:,:,mt,nt)
+          end do
+        elseif (c == n_cycle) then
+          do l = 1, l_top
+            mt = ubound(u%level(l)%val, 4)
+            nt = ubound(u%level(l)%val, 5)
+
+            err_embedded(l) % u = u % level(l) % val(:,:,:,mt,nt) &
+                                - err_embedded(l) % u
+          end do
+        end if
+      end if
+
     ! finalization .............................................................
 
     end do
@@ -141,23 +242,5 @@ contains
     deallocate(g, r, v)
 
   end subroutine CL_MLSDC_V_Cycle_1D
-
-  !-------------------------------------------------------------------------------
-  !> Monitoring of error
-
-  subroutine Monitoring(u_h, u_x, l, step)
-    class(CL_MLSDC_Variable_1D), intent(in) :: u_h  !< approximate solution
-    class(CL_MLSDC_Variable_1D), intent(in) :: u_x  !< exact solution
-    integer,                     intent(in) :: l    !< level
-    character(len=*),            intent(in) :: step !< current step
-
-    real(RNP) :: err
-
-    err = maxval(abs(u_h%level(l)%val - u_x%level(l)%val))
-    print '(2X,A,I2,3A,ES10.3)', 'measured error on level ' &
-           , l, ': err[', step, '] =', err
-
-  end subroutine Monitoring
-
 
 end module CL__MLSDC__V_Cycle__1D

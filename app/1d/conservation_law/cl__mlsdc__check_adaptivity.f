@@ -1,0 +1,277 @@
+!> summary:  Module to evaluate adaptivity
+!> author:   Matti Schulze, Erik Pfister
+!> date:     2025/1/22
+!> license:  Institute of Fluid Mechanics, TU Dresden, 01062 Dresden, Germany
+!>
+!> Evaluates elementwise refinement markers and handles newly spawned and
+!> coarsened elements.
+!>
+!> @todo Extend the error estimate to all solution components.
+!> @todo Check the spawned state on level `l-1`.
+!===============================================================================
+
+module CL__MLSDC__Check_Adaptivity
+  use Kind_Parameters
+  use Constants
+  use CL__MLSDC__1D
+  use CL__MLSDC__Level__1D
+  use CL__MLSDC__Variable__1D
+  use CL__MLSDC__V_Cycle__1D
+  use CL__Time_Integrator__1D
+  use CL__SDC__Method__1D
+  use CL__Problem__1D
+  use Error_Estimator
+  use Standard_Element_Operators__1D
+
+  implicit none
+  private
+
+  type, public :: CheckAdaptivity
+  contains
+    procedure :: Check_Adaptivity
+  end type CheckAdaptivity
+
+  type :: VL_inv_cache
+    real(RNP), allocatable :: arr(:,:)
+  end type VL_inv_cache
+
+  type(VL_inv_cache), allocatable :: VL_inv(:,:) ! level, direction
+  logical :: initialized = .false.
+
+contains
+
+  subroutine Check_Adaptivity( this, mlsdc, mlsdc_opt, refine, coarsen &
+                             , N, decay, dt_slab, u_h, u_x             &
+                             , error_est_switch, err_embedded          )
+    class(CheckAdaptivity),      intent(inout)  :: this
+    type(CL_MLSDC_1D),          intent(inout)  :: mlsdc
+    type(CL_MLSDC_Options_1D),  intent(inout)  :: mlsdc_opt
+    type(CL_MLSDC_Variable_1D), intent(inout)  :: u_h, u_x
+
+    real(RNP), intent(in) :: dt_slab
+    real(RNP), intent(in) :: refine, coarsen
+    integer,   intent(in) :: N, decay
+    integer,   intent(in) :: error_est_switch
+      !! error estimator: 1 exact, 2 estimated, 4 Henderson
+
+    ! embedded error taken from the V cycle
+    type(level_block), allocatable, intent(in) :: err_embedded(:)
+
+    ! error estimator
+    type(ErrorEstimator) :: err_est
+
+    ! standard element operator
+    type(StandardElementOperators_1D) :: seop
+
+    real(RNP) :: err, err_2, err_2_s, err_2_t, err_2_emb
+    real(RNP) :: temp_err, tref, tcoar, err_max
+    integer   :: c, e, i, j, k, l
+    integer   :: l_top, ne, po, mt, nt, nc
+    real(RNP), allocatable :: u_le_t(:,:), u_le_s(:)
+    integer,   allocatable :: switch(:)
+
+    do l_top = 1, size(mlsdc % level)
+      if (mlsdc % level(l_top) % is_top) exit
+    end do
+
+    !--------------------------------------------------------------------------
+    ! initialize VL_inv for error estimator
+
+    if (.not. initialized .and. (error_est_switch == 2 .or. &
+                                 error_est_switch == 4)) then
+      allocate(VL_inv(l_top-1,2)) ! (:,1) space, (:,2) time
+      do l = 1, l_top - 1
+        associate(nodes => mlsdc % level(l) % cl_sdc % nodes)
+          po = ubound(u_h%level(l)%val, 1)
+          mt = ubound(u_h%level(l)%val, 4)
+
+          ! spatial
+          allocate(VL_inv(l,1)%arr(0:po,0:po))
+          seop = StandardElementOperators_1D(po, 'L')
+          call seop % Get_Inverse_Legendre_VDM(VL_inv(l,1)%arr)
+
+          ! temporal
+          allocate(VL_inv(l,2)%arr(0:mt,0:mt))
+          seop = StandardElementOperators_1D(mt, nodes)
+          call seop % Get_Inverse_Legendre_VDM(VL_inv(l,2)%arr)
+        end associate
+      end do
+      initialized = .true.
+    end if
+
+    !--------------------------------------------------------------------------
+    ! loop over the levels
+
+    do l = 1, l_top - 1
+      associate( refinement => mlsdc   % level(l)   % cl_operator % refinement &
+               , activity   => mlsdc   % level(l)   % cl_operator % activity   &
+               , spawned    => mlsdc   % level(l)   % cl_operator % spawned    &
+               , Me         => mlsdc   % level(l)   % cl_operator % Me         &
+               , w_q        => mlsdc   % level(l)   % cl_sdc      % w          &
+               , nodes      => mlsdc   % level(l)   % cl_sdc      % nodes      &
+               , dx         => mlsdc   % level(l)   % cl_operator % dx         &
+               , ux         => u_x     % level(l)   % val                      &
+               , uh         => u_h     % level(l)   % val                      )
+
+        po = ubound(u_h%level(l)%val, 1)
+        ne = ubound(u_h%level(l)%val, 2)
+        nc = ubound(u_h%level(l)%val, 3)
+        mt = ubound(u_h%level(l)%val, 4)
+        nt = ubound(u_h%level(l)%val, 5)
+
+        allocate(switch(ne), source = 0)
+
+        ! for now:
+        ! appoint 1 sensor variable for error estimation
+        !         --> for scalar problems: the solution
+        !         --> for CNS: 1 component (e.g. density == 1)
+        c = 1
+
+        do i = 1, ne
+
+          if (activity(i) < 1) cycle
+
+          !--------------------------------------------------------------------
+          ! error indicators
+
+          ! exact error, switch 1
+
+          if (error_est_switch == 1) then
+            err_2 = 0
+            do j = 0, po
+              err = uh(j,i,c,mt,nt) - ux(j,i,c,mt,nt)
+              err_2 = err_2 + Me(j) * err**2
+            end do
+            err_2 = sqrt(err_2)
+
+          ! error estimator, switch 2
+
+          elseif (error_est_switch == 2) then
+            ! spatial
+            err_2_s = 0
+            call err_est % Error_Est_1D( uh(:,i,c,mt,nt), N, decay        &
+                                       , .false., nodes, VL_inv(l,1)%arr )
+            err_2_s = sqrt(dx/2) * err_est%err_est
+
+            ! temporal Mavriplis truncation
+            err_2_t = 0
+            do j = 0, po
+              call err_est % Error_Est_1D( uh(j,i,c,:,nt), N, decay       &
+                                         , .true., nodes, VL_inv(l,2)%arr )
+              err_2_t = err_2_t + Me(j) * (err_est%err_est)**2
+            end do
+            err_2_t = sqrt(err_2_t)
+
+            ! embedded error
+            err_2_emb = 0
+            do j = 0, po
+              err_2_emb = err_2_emb + Me(j) * (err_embedded(l)%u(j,i,c))**2
+            end do
+            err_2_emb = sqrt(err_2_emb)
+
+            err_2_t   = max(err_2_t, err_2_emb)
+
+            ! total error estimate
+            err_2 = err_2_s + err_2_t
+
+          ! Henderson, switch 4
+
+          elseif (error_est_switch == 4) then
+            allocate(u_le_s(0:po), source = ZERO)
+            allocate(u_le_t(0:po,0:mt), source = ZERO)
+            u_le_s(:) = matmul(VL_inv(l,1)%arr, uh(:,i,c,mt,nt))
+            do j = 0, po
+              u_le_t(j,:) = matmul(VL_inv(l,2)%arr, uh(j,i,c,:,nt))
+            end do
+            err_2_s = abs(u_le_s(po))
+            err_2_t = maxval(abs(u_le_t(:,mt)))
+            err_2   = sqrt(err_2_s**2 + err_2_t**2)
+            deallocate(u_le_s, u_le_t)
+          else
+            error stop 'Invalid error_est_switch'
+          end if
+          ! set markers
+
+          if (err_2 >= refine) then
+            if (refinement(i) < 1) then
+              refinement(i)   = 1
+              switch(i)       = 1
+            end if
+          end if
+
+          if (err_2 <= coarsen) then
+            refinement(i) = -1
+            ! propagate through higher levels
+            e = 0
+            do k = l + 1, l_top - 1
+              if (mlsdc_opt % n_space(k) /= mlsdc_opt % n_space(k-1)) then
+                e = e + 1
+              end if
+              do j = 0, 2**e - 1
+                mlsdc % level(k) % cl_operator % refinement(2**e*i-j) = -1
+              end do
+            end do
+          end if
+
+        end do
+
+      end associate
+
+      associate( refinement => mlsdc % level(l)   % cl_operator % refinement &
+               , activity   => mlsdc % level(l+1) % cl_operator % activity   &
+               , spawned    => mlsdc % level(l)   % cl_operator % spawned    &
+               , bc         => mlsdc % level(l)   % cl_problem  % bc         )
+
+        ! set refinement on coarse level
+        ! interior elements
+        do i = 2, ne - 1
+          refinement(i) = refine_value(i, i-1, i+1, refinement)
+        end do
+
+        ! boundary elements
+        if (bc(1) == 'P') then
+          refinement( 1) = refine_value( 1,   ne, 2, refinement)
+          refinement(ne) = refine_value(ne, ne-1, 1, refinement)
+        else
+          ! use the boundary element itself in place of the exterior neighbor
+          refinement( 1) = refine_value( 1,    1,  2, refinement)
+          refinement(ne) = refine_value(ne, ne-1, ne, refinement)
+        end if
+
+        ! set activity and spawned on fine level
+        do i = 1, ne
+          if (mlsdc_opt % n_space(l+1) == mlsdc_opt % n_space(l)) then
+            activity(i) = refinement(i)
+            spawned (i) = switch(i)
+          else
+            activity(2*i  ) = refinement(i)
+            activity(2*i-1) = refinement(i)
+            spawned (2*i  ) = switch(i)
+            spawned (2*i-1) = switch(i)
+          end if
+        end do
+
+        ! clean up
+        deallocate(switch)
+
+      end associate
+    end do
+
+  end subroutine Check_Adaptivity
+
+  pure function refine_value(i, left, right, refinement) result(val)
+    integer, intent(in) :: i, left, right
+    integer, intent(in) :: refinement(:)
+    integer :: val
+    if (refinement(i) /= 1) then
+      if (refinement(left) == 1 .or. refinement(right) == 1) then
+        val = 0
+      else
+        val = -1
+      end if
+    else
+      val = refinement(i) ! leave unchanged if already 1
+    end if
+  end function refine_value
+
+end module CL__MLSDC__Check_Adaptivity

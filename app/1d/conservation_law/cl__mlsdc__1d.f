@@ -1,5 +1,5 @@
 !> summary:  MultiLevel SDC method for 1D conservation laws
-!> author:   Joerg Stiller
+!> author:   Joerg Stiller, Erik Pfister
 !> date:     2023/09/17
 !> license:  Institute of Fluid Mechanics, TU Dresden, 01062 Dresden, Germany
 !===============================================================================
@@ -15,6 +15,7 @@ module CL__MLSDC__1D
   use CL__Operator__1D
   use CL__Time_Integrator__1D
   use CL__SDC__Method__1D
+  use CL__Time_Integrator__ISD1__1D
   use CL__MLSDC__Level__1D
 
   implicit none
@@ -45,6 +46,14 @@ module CL__MLSDC__1D
     integer, allocatable :: p_time(:)  !< polynomial degree of time step
     integer, allocatable :: n_time(:)  !< number of time steps in one slice
     integer, allocatable :: q_conv(:)  !< quadrature degree for convection
+    integer, allocatable :: n_stage_p(:) !< number of SI stages (predictor)
+    integer, allocatable :: imex_mode(:) !< IMEX mode of predictor
+    integer, allocatable :: diffusion_method_p(:)
+    integer, allocatable :: diffusion_i_max_p(:)
+    integer, allocatable :: diffusion_start(:)
+    integer, allocatable :: diffusion_method_s(:)
+    integer, allocatable :: diffusion_i_max_s(:)
+
 
     ! space options
     real(RNP) :: penalty = 2                   !< IP-DG penalty parameter > 1
@@ -55,7 +64,7 @@ module CL__MLSDC__1D
                                          !! 'P'  L² projection,
                                          !! 'I'  interpolation
 
-    integer :: projection_smooth = 1     !< discontinuities in 2:1 projection:
+    integer :: projection_smooth = 0     !< discontinuities in 2:1 projection:
                                          !!  0   no smoothing
                                          !!  1   remove by linear blending
                                          !!  2   remove by coefficient averaging
@@ -121,6 +130,7 @@ contains
       opt_level % n_space = opt % n_space(l)
       opt_level % p_time  = opt % p_time (l)
       opt_level % n_time  = opt % n_time (l)
+      opt_level % n_stage = opt % n_stage_p(l)
 
       ! space options  . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
@@ -142,6 +152,8 @@ contains
           cl_operator % schwarz = opt % schwarz_fine
         end select
 
+        cl_operator % schwarz % delta = 0.125
+
       end associate
 
       ! time options . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
@@ -151,6 +163,11 @@ contains
 
       ! number of collocation points = polynomial degree + 1
       opt_level % cl_sdc % n_col = opt % p_time(l) + 1
+
+      select type(pre_opt => opt_level % cl_pre)
+      type is(CL_TimeIntegrator_Options_ISD1_1D)
+        pre_opt % n_stage = opt % n_stage_p(l)
+      end select
 
       ! transfer options . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
@@ -228,6 +245,13 @@ contains
     allocate(opt % p_time (n_level))
     allocate(opt % n_time (n_level))
     allocate(opt % q_conv (n_level))
+    allocate(opt % n_stage_p(n_level))
+    allocate(opt % imex_mode(n_level))
+    allocate(opt % diffusion_method_p(n_level))
+    allocate(opt % diffusion_i_max_p(n_level))
+    allocate(opt % diffusion_start(n_level))
+    allocate(opt % diffusion_method_s(n_level))
+    allocate(opt % diffusion_i_max_s(n_level))
 
   end function New_CL_MLSDC_Options_1D
 

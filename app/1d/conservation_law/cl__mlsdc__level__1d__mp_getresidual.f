@@ -20,7 +20,7 @@ contains
     real(RNP), intent(in)  :: u(0:,:,:,0:,:) !< variable
     real(RNP), intent(out) :: r(0:,:,:,0:,:) !< residual
 
-    call this % ApplyOperator(dt, t_0, u, r)
+    call this % ApplyOperator(dt, t_0, u, r, ref = .true.)
 
     ! refinement condition
     r = g - r
