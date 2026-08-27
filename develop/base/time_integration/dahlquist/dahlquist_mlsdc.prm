@@ -16,7 +16,7 @@
                ! 3  FMG (not implemented yet)
   
   ! standalone or predictor method
-  time_method = 2 ! 1  Euler
+  time_method = 3 ! 1  Euler
                   ! 2  !!Trapezoidal rule
                   ! 3  Implicit streamline diffusion
                   ! 4  !!Runge-Kutta (default)
