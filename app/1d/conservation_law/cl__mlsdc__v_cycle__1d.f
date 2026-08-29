@@ -124,6 +124,9 @@ contains
           ! g_c = F(Pu_f)) + R(g_f - F(u_f))
           g_c = g_c + Rr_f
 
+          ! take newest fine grid solution as coarse solution
+          u_c = Pu_f
+
         end associate
       end do
 
