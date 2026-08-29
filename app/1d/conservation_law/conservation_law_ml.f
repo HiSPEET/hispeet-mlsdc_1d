@@ -159,7 +159,7 @@ program Conservation_Law_ML
     nt = min(nt, nt_max)
   end if
   if (adjust_dt .and. nt > 0) then
-    dt_slab = t_end / nt
+    dt_slab = (t_end - t_start) / nt
   end if
 
   ! MLSDC options

@@ -343,7 +343,7 @@ program Conservation_Law_1L
     write(*,*)
     write(*,'(2X,A,99(ES12.5,1X))') 't_end  =', t
     write(*,'(2X,A,99(ES12.5,1X))') 't_run  =', t_run
-    write(*,'(2X,A,99(ES12.5,1X))') 'err_max  =', maxval(u - u_0)
+    write(*,'(2X,A,99(ES12.5,1X))') 'err_max  =', maxval(abs(u - u_0))
     write(*,'(2X,A,99(ES12.5,1X))') 'err_2  =', err_2
 
     open(newunit=io, file=trim(case_name)//'.run')
