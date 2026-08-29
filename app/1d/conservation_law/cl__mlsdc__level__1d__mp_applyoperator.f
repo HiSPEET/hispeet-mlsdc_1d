@@ -31,6 +31,7 @@ contains
     integer   :: nc, ns, nt, ps, mt, pt, ot
     integer   :: e, i, k, m, n
     logical, allocatable :: mask(:)
+    logical :: use_ref
 
     associate( cl_problem  => this % cl_problem  &
              , cl_operator => this % cl_operator &
@@ -58,7 +59,10 @@ contains
       dt_step = dt / nt
 
       ! initialize the initial-node residual
-      if (ref) then
+      use_ref = .false.
+      if (present(ref)) use_ref = ref
+
+      if (use_ref) then
         allocate(mask(ns), source = activity > 0)
       else
         allocate(mask(ns), source = refinement > 0)
