@@ -33,6 +33,7 @@ module ML__Spacetime_Operators__3D
   private
 
   public :: ML_SpacetimeOperators_3D
+  public :: Init_ML_SpacetimeOperators_3D
 
   !-----------------------------------------------------------------------------
   !> 3D multilevel spectral element spacetime mesh operators
