@@ -19,7 +19,7 @@
 !------------------------------------------------------------------------------!
 
 !> summary:  Spectral deferred correction base type
-!> author:   Joerg Stiller, Martina Grotteschi
+!> author:   Joerg Stiller, Martina Grotteschi, Erik Pfister
 !> date:     2019/03/14
 !===============================================================================
 
