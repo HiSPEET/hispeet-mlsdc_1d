@@ -57,10 +57,10 @@ contains
     real(RNP), intent(in) :: dt
       !< full time-step size
 
-    class(ML_SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+    class(ML_SpacetimeVariable_3D), intent(inout) :: mu_sdc
       !< bulk viscosity
 
-    class(ML_SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc
+    class(ML_SpacetimeVariable_3D), intent(inout) :: nu_sdc
       !< shear viscosity
 
     class(ML_SpacetimeBoundaryVariable_3D), intent(in) :: bv_x_sdc

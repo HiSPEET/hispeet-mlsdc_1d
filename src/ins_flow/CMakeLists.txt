@@ -57,6 +57,15 @@ add_library(HiINSFlow
             multilevel/ml__ins__operator__3d__mp_stokes_mg_start.f
             multilevel/ml__ins__integrator__3d.f
             multilevel/ml__ins__integrator__bdf__3d.f
+            multilevel/ml__ins__sdc__3d.f
+            multilevel/ml__ins__sdc__3d__mp_applyoperator.f
+            multilevel/ml__ins__sdc__3d__mp_corrector.f
+            multilevel/ml__ins__sdc__3d__mp_getresidual.f
+            multilevel/ml__ins__sdc__3d__mp_init_finalize.f
+            multilevel/ml__ins__sdc__3d__mp_mg_start.f
+            multilevel/ml__ins__sdc__3d__mp_mg_v_cycle.f
+            multilevel/ml__ins__sdc__3d__mp_predictor.f
+            multilevel/ml__ins__integrator__sdc__3d.f
             multilevel/ml__ins__time_scales__3d.f
 
             )

@@ -198,9 +198,9 @@ module ML__INS__SDC__3D
       real(RNP),                   intent(in) :: dt   !< time-step size
       type(BoundaryVariable_3D),  intent(in) :: bv_sdc(:,0:)
       !< spacetime boundary values
-      class(SpacetimeVariable_3D), optional, intent(in) :: mu_sdc
+      class(SpacetimeVariable_3D), intent(in) :: mu_sdc
       !< spacetime bulk viscosity
-      class(SpacetimeVariable_3D), optional, intent(in) :: nu_sdc
+      class(SpacetimeVariable_3D), intent(in) :: nu_sdc
       !< spacetime shear viscosity
       class(SpacetimeVariable_3D), intent(in) :: u_sdc
       !< spacetime solution
@@ -223,9 +223,9 @@ module ML__INS__SDC__3D
       real(RNP),                   intent(in) :: dt   !< time-step size
       type(BoundaryVariable_3D), intent(in) :: bv_sdc(:,0:)
       !< spacetime boundary values
-      class(SpacetimeVariable_3D), optional, intent(in) :: mu_sdc
+      class(SpacetimeVariable_3D), intent(in) :: mu_sdc
       !< spacetime bulk viscosity
-      class(SpacetimeVariable_3D), optional, intent(in) :: nu_sdc
+      class(SpacetimeVariable_3D), intent(in) :: nu_sdc
       !< spacetime shear viscosity
       class(SpacetimeVariable_3D), intent(in) :: u_sdc
       !< spacetime solution
@@ -254,9 +254,9 @@ module ML__INS__SDC__3D
       !< ML spacetime solution
       class(ML_SpacetimeVariable_3D), intent(inout) :: f_s_sdc
       !< ML spacetime source RHS
-      class(ML_SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+      class(ML_SpacetimeVariable_3D), intent(inout) :: mu_sdc
       !< ML spacetime bulk viscosity
-      class(ML_SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc 
+      class(ML_SpacetimeVariable_3D), intent(inout) :: nu_sdc 
       !< ML spacetime shear viscosity
       class(ML_SpacetimeBoundaryVariable_3D), intent(inout) :: bv_x_sdc 
       !< ML spacetime x boundary values
@@ -287,9 +287,9 @@ module ML__INS__SDC__3D
       class(ML_INS_SDC_Method_3D), intent(in) :: this !< ML SDC method
       real(RNP), intent(in) :: t                      !< start time
       real(RNP), intent(in) :: dt                     !< full time-step size
-      class(ML_SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+      class(ML_SpacetimeVariable_3D), intent(inout) :: mu_sdc
       !< ML spacetime bulk viscosity
-      class(ML_SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc
+      class(ML_SpacetimeVariable_3D), intent(inout) :: nu_sdc
       !< ML spacetime shear viscosity
       class(ML_SpacetimeBoundaryVariable_3D), intent(in) :: bv_x_sdc
       !< ML spacetime x boundary values
@@ -321,9 +321,9 @@ module ML__INS__SDC__3D
       class(ML_INS_SDC_Method_3D), intent(in) :: this !< ML SDC method
       real(RNP), intent(in) :: t                      !< start time
       real(RNP), intent(in) :: dt                     !< full time-step size
-      class(ML_SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+      class(ML_SpacetimeVariable_3D), intent(inout) :: mu_sdc
       !< ML spacetime bulk viscosity
-      class(ML_SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc
+      class(ML_SpacetimeVariable_3D), intent(inout) :: nu_sdc
       !< ML spacetime shear viscosity
       class(ML_SpacetimeBoundaryVariable_3D), intent(in) :: bv_x_sdc
       !< ML spacetime x boundary values

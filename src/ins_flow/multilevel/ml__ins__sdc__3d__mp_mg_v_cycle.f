@@ -30,7 +30,9 @@ contains
     if (.not. this % transfer_divergence_diagnostics) return
 
     do i = 0, u % po_t
-      call flow_char % Evaluate( this % ins_op(l), ZERO, u % var(i,1) % val )
+      call flow_char % Evaluate( ins_op = this % ins_op(l)    &
+                               , t      = ZERO                &
+                               , u      = u % var(i,1) % val )
       if (this % ins_op(l) % mesh % part == 0) then
         !$omp master
         write(*,'(A,1X,A,1X,I0,1X,A,I0,1X,A,I0,1X,A,ES24.16)') &
@@ -54,10 +56,10 @@ contains
     real(RNP), intent(in) :: dt
     !< full time-step size
 
-    class(ML_SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+    class(ML_SpacetimeVariable_3D), intent(inout) :: mu_sdc
     !< spacetime bulk viscosity
 
-    class(ML_SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc
+    class(ML_SpacetimeVariable_3D), intent(inout) :: nu_sdc
     !< spacetime shear viscosity
 
     class(ML_SpacetimeBoundaryVariable_3D), intent(in) :: bv_x_sdc

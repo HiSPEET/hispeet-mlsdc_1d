@@ -42,10 +42,10 @@ contains
     type(BoundaryVariable_3D), intent(in) :: bv_sdc(:,0:)
     !< spacetime boundary values
 
-    class(SpacetimeVariable_3D), optional, intent(in) :: mu_sdc
+    class(SpacetimeVariable_3D), intent(in) :: mu_sdc
     !< μ, kinematic bulk viscosity
 
-    class(SpacetimeVariable_3D), optional, intent(in) :: nu_sdc
+    class(SpacetimeVariable_3D), intent(in) :: nu_sdc
     !< ν, kinematic shear viscosity
 
     class(SpacetimeVariable_3D), intent(in) :: u_sdc

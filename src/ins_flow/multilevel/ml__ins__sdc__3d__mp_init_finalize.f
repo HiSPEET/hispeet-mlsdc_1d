@@ -23,7 +23,9 @@ contains
 
     if (.not. this % transfer_divergence_diagnostics) return
 
-    call flow_char % Evaluate(this % ins_op(l), ZERO, u % val)
+    call flow_char % Evaluate( ins_op = this % ins_op(l) &
+                             , t      = ZERO             &
+                             , u      = u % val          )
     if (this % ins_op(l) % mesh % part == 0) then
       !$omp master
       write(*,'(A,1X,A,1X,A,I0,1X,A,ES24.16)') &
@@ -61,10 +63,10 @@ contains
     class(ML_SpacetimeVariable_3D), intent(inout) :: f_s_sdc 
     !< source RHS
 
-    class(ML_SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+    class(ML_SpacetimeVariable_3D), intent(inout) :: mu_sdc
     !< bulk viscosity
 
-    class(ML_SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc 
+    class(ML_SpacetimeVariable_3D), intent(inout) :: nu_sdc 
     !< shear viscosity
 
     class(ML_SpacetimeBoundaryVariable_3D), intent(inout) :: bv_x_sdc
@@ -120,45 +122,33 @@ contains
 
       if (this % ins_op(l) % HasVariableViscosity()) then
 
-        if (present(mu_sdc) .and. present(nu_sdc)) then
+        do n = 1, u_sdc % level(l) % ne_t
+          do m = 0, po_t
 
-          do n = 1, u_sdc % level(l) % ne_t
-            do m = 0, po_t
+            call this % ins_op(l) % GetVariableViscosity(  &
+              t_col(m),                                    &
+              u_sdc  % level(l) % var(m,n) % val,          &
+              mu_sdc % level(l) % var(m,n) % val(:,:,:,:,1), &
+              nu_sdc % level(l) % var(m,n) % val(:,:,:,:,1))
 
-              call this % ins_op(l) % GetVariableViscosity(  &
-                t_col(m),                                    &
-                u_sdc  % level(l) % var(m,n) % val,          &
-                mu_sdc % level(l) % var(m,n) % val(:,:,:,:,1), &
-                nu_sdc % level(l) % var(m,n) % val(:,:,:,:,1))
-
-            end do
           end do
-
-        else
-
-          call Error(                                        &
-            'SDC_InitStep',                                  &
-            'mu_sdc and nu_sdc required with variable viscosity')
-
-        end if
+        end do
 
       else
 
-        if (present(mu_sdc)) then
-          do n = 1, mu_sdc % level(l) % ne_t
-            do m = 0, po_t
-              mu_sdc % level(l) % var(m,n) % val = ZERO
-            end do
+        do n = 1, mu_sdc % level(l) % ne_t
+          do m = 0, po_t
+            mu_sdc % level(l) % var(m,n) % val = &
+              this % ins_op(l) % mu_0
           end do
-        end if
+        end do
 
-        if (present(nu_sdc)) then
-          do n = 1, nu_sdc % level(l) % ne_t
-            do m = 0, po_t
-              nu_sdc % level(l) % var(m,n) % val = ZERO
-            end do
+        do n = 1, nu_sdc % level(l) % ne_t
+          do m = 0, po_t
+            nu_sdc % level(l) % var(m,n) % val = &
+              this % ins_op(l) % nu_0
           end do
-        end if
+        end do
 
       end if
 
