@@ -55,6 +55,8 @@ program ML_INS_Solver_3D
   use ML__Smooth_Mesh_Variable__3D
   use ML__INS__Operator__3D
   use ML__INS__Integrator__BDF__3D
+  use ML__INS__Integrator__SDC__3D
+  use ML__INS__SDC__3D
   use ML__INS__Boundary_Fluxes__3D
   use ML__INS__Flow_Characteristics__3D
   use ML__INS__Time_Scales__3D
@@ -158,6 +160,7 @@ program ML_INS_Solver_3D
   real(RNP) :: t_end  = 0.25
   real(RNP) :: dt     = 1E-3
   integer   :: nt_max = 1
+  integer   :: method = 1 ! 1: MLBDF, 2: MLSDC
 
   logical   :: smooth_initial_data = .false.
   integer   :: smooth_filter = 3  ! 0/1/2/3: none/cut-off/erfc-log/exponential
@@ -166,9 +169,15 @@ program ML_INS_Solver_3D
   type(ML_INS_Integrator_BDF_Options_3D), save :: ml_bdf_opt
   type(ML_INS_Integrator_BDF_3D), save :: ml_bdf
 
-  namelist/temporal_prm/ t_end, dt, nt_max
+  type(ML_INS_Integrator_SDC_Options_3D), save :: ml_sdc_int_opt
+  type(ML_INS_Integrator_SDC_3D), save :: ml_sdc_int
+  type(ML_INS_SDC_Options_3D), save :: ml_sdc_opt
+  type(ML_INS_SDC_Method_3D), save :: ml_sdc
+
+  namelist/temporal_prm/ t_end, dt, nt_max, method
   namelist/temporal_prm/ smooth_initial_data, smooth_filter, smooth_order
   namelist/temporal_prm/ ml_bdf_opt
+  namelist/temporal_prm/ ml_sdc_int_opt
 
   ! variables ..................................................................
 
@@ -325,6 +334,12 @@ program ML_INS_Solver_3D
   call XMPI_Bcast(smooth_order       , 0, comm)
 
   call ml_bdf_opt % Bcast(0, comm)
+  call XMPI_Bcast(method, 0, comm)
+  call ml_sdc_int_opt % Bcast(0, comm)
+
+  if (method < 1 .or. method > 2) then
+    call Error('ML_INS_Solver_3D', 'method must be 1 (MLBDF) or 2 (MLSDC)')
+  end if
 
   ! domain name ................................................................
 
@@ -556,6 +571,14 @@ program ML_INS_Solver_3D
   ! temporal operators .........................................................
 
   ml_bdf = ML_INS_Integrator_BDF_3D(problem, ml_ins, ml_bdf_opt)
+  if (method == 2) then
+    ml_sdc_opt = ml_sdc_int_opt % sdc
+    ml_sdc_opt % po_t = ml_sdc_int_opt % po_t
+    ml_sdc_opt % ne_t = ml_sdc_int_opt % ne_t
+    ml_sdc_opt % nodes_t = ml_sdc_int_opt % nodes_t
+    ml_sdc = ML_INS_SDC_Method_3D(ml_mesh, po(1:l_top), problem, ml_sdc_opt)
+    ml_sdc_int = ML_INS_Integrator_SDC_3D(problem, ml_sdc, ml_sdc_int_opt)
+  end if
 
   !-----------------------------------------------------------------------------
   ! Print info
@@ -602,7 +625,12 @@ program ML_INS_Solver_3D
     first = nt == 1
     last  = t + dt >= t_end .or. nt == nt_max
 
-    call ml_bdf % TimeStep(t, dt, mu, nu, u, first, last)
+    select case(method)
+    case(1)
+      call ml_bdf % TimeStep(t, dt, mu, nu, u, first, last)
+    case(2)
+      call ml_sdc_int % TimeStep(t, dt, mu, nu, u, first, last)
+    end select
 
     perform_average = avg_rate > 0 .and. mod(nt, max(avg_rate,1)) == 0
     print_ins_char  = mod(nt, char_freq) == 0 .or. last
