@@ -90,6 +90,7 @@ module Spectral_Deferred_Correction
     real(RNP), allocatable :: t(:)      !< subinterval points τᵢ in [0,1]
     real(RNP), allocatable :: w(:)      !< quadrature weights for [0, 1]
     real(RNP), allocatable :: w_nn(:,:) !< quadrature weights for [τᵢ₋₁,τᵢ]
+    real(RNP), allocatable :: w_nn_col(:,:)
     real(RNP), allocatable :: w_0n(:,:) !< quadrature weights for [0,τᵢ]
 
     real(RNP), allocatable, private :: x_quad(:) !< quadrature nodes   in [-1,1]
@@ -237,9 +238,21 @@ contains
       ! quadrature weights in [τᵢ₋₁,τᵢ] ........................................
 
       allocate(this % w_nn (n_sub, 0:n_sub) )
+      allocate(this % w_nn_col(0:this%p_col, 0:this%p_col))
+
+      this % w_nn_col = ZERO
 
       do i = 1, n_sub
-        this % w_nn(i,:) = this % SubintervalWeights(this%t(i-1), this%t(i))
+        this % w_nn(i,:) = this % SubintervalWeights(this % t(i-1), this % t(i))
+        select case (this % nodes)
+        case ('RR')
+          ! Physical subinterval i corresponds to collocation substep i-1.
+          ! Omit the non-collocation left-point column.
+          this % w_nn_col(i-1,:) = this % w_nn(i,1:n_sub)
+        case default 
+          ! GLL subinterval i corresponds directly to collocation substep i.
+          this % w_nn_col(i,:) = this % w_nn(i,:)
+        end select
       end do
 
       ! quadrature weights in [0,τᵢ] ...........................................
