@@ -18,20 +18,25 @@ contains
   !-----------------------------------------------------------------------------
   !> Print the velocity-divergence norm at every temporal node of one level.
 
-  subroutine PrintTransferDivergence(this, u, l, cycle, stage)
+  subroutine PrintTransferDivergence(this, u, l, cycle, t, dt, stage)
     class(ML_INS_SDC_Method_3D), intent(in) :: this
     class(SpacetimeVariable_3D), intent(in) :: u
     integer, intent(in) :: l, cycle
+    real(RNP), intent(in) :: t, dt
     character(len=*), intent(in) :: stage
 
     type(INS_FlowCharacteristics_3D), save :: flow_char
+    real(RNP), allocatable :: t_col(:)
     integer :: i
 
     if (.not. this % transfer_divergence_diagnostics) return
 
+    allocate(t_col(0:u % po_t))
+    t_col = this % ml_op_u % sdc(l) % CollocationPoints(t, dt)
+
     do i = 0, u % po_t
       call flow_char % Evaluate( ins_op = this % ins_op(l)    &
-                               , t      = ZERO                &
+                               , t      = t_col(i)            &
                                , u      = u % var(i,1) % val )
       if (this % ins_op(l) % mesh % part == 0) then
         !$omp master
@@ -41,6 +46,8 @@ contains
         !$omp end master
       end if
     end do
+
+    deallocate(t_col)
 
   end subroutine PrintTransferDivergence
 
@@ -229,10 +236,12 @@ contains
 
             ! project solution to regularly refined parent elements
             ! w_p = P u_l
-            call PrintTransferDivergence(this, u_l, l, m, 'fine_before_fc')
+            call PrintTransferDivergence( &
+              this, u_l, l, m, t, dt, 'fine_before_fc')
             call FC_SpacetimeProjection_3D( this % ml_op_u, this % fc_project &
                                            , l, u_l, w_p                      )
-            call PrintTransferDivergence(this, w_p, l-1, m, 'coarse_after_fc')
+            call PrintTransferDivergence( &
+              this, w_p, l-1, m, t, dt, 'coarse_after_fc')
 
             ! restrict residual in space-time
             ! r_p = R r_l
@@ -326,7 +335,7 @@ contains
           , nu_sdc   = nu_sdc   % level(1)            &
           , g_sdc    = g_sdc    % level(1)            )
 
-        call PrintTransferDivergence( this, u_sdc % level(1), 1, m &
+        call PrintTransferDivergence( this, u_sdc % level(1), 1, m, t, dt &
                                     , 'coarse_after_solve'          )
 
         ! UP :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
@@ -363,10 +372,12 @@ contains
               end do
             end do
 
-            call PrintTransferDivergence(this, w_p, l-1, m, 'coarse_correction')
+            call PrintTransferDivergence( &
+              this, w_p, l-1, m, t, dt, 'coarse_correction')
 
             call CF_SpacetimeInterpolation_3D( this % ml_op_u, l-1, w_p, w_l )
-            call PrintTransferDivergence(this, w_l, l, m, 'fine_correction')
+            call PrintTransferDivergence( &
+              this, w_l, l, m, t, dt, 'fine_correction')
 
             do i = 0, this % ml_op_u % po_t(l)
               do c = 1, 4 !3
@@ -394,7 +405,8 @@ contains
               u_l % var(0,1) % val = u0 % level(l) % val
             end if
 
-            call PrintTransferDivergence(this, u_l, l, m, 'fine_after_update')
+            call PrintTransferDivergence( &
+              this, u_l, l, m, t, dt, 'fine_after_update')
 
             ! post-smoothing ...................................................
 
@@ -416,7 +428,8 @@ contains
 
             end if
 
-            call PrintTransferDivergence(this, u_l, l, m, 'fine_after_post')
+            call PrintTransferDivergence( &
+              this, u_l, l, m, t, dt, 'fine_after_post')
 
           end associate
 

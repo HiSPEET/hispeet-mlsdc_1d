@@ -13,10 +13,11 @@ contains
   !-----------------------------------------------------------------------------
   !> Print divergence of a physical mesh state during SDC initialization.
 
-  subroutine PrintInitDivergence(this, u, l, stage)
+  subroutine PrintInitDivergence(this, u, l, t, stage)
     class(ML_INS_SDC_Method_3D), intent(in) :: this
     class(MeshVariable_3D), intent(in) :: u
     integer, intent(in) :: l
+    real(RNP), intent(in) :: t
     character(len=*), intent(in) :: stage
 
     type(INS_FlowCharacteristics_3D), save :: flow_char
@@ -24,7 +25,7 @@ contains
     if (.not. this % transfer_divergence_diagnostics) return
 
     call flow_char % Evaluate( ins_op = this % ins_op(l) &
-                             , t      = ZERO             &
+                             , t      = t                &
                              , u      = u % val          )
     if (this % ins_op(l) % mesh % part == 0) then
       !$omp master
@@ -91,11 +92,12 @@ contains
 
       ! Initialize physical left-boundary state ..........................
 
-      call PrintInitDivergence(this, u % level(l), l, 'physical_before_copy')
+      call PrintInitDivergence( &
+        this, u % level(l), l, t, 'physical_before_copy')
 
       u0 % level(l) % val = u % level(l) % val
 
-      call PrintInitDivergence(this, u0 % level(l), l, 'u0_after_copy')
+      call PrintInitDivergence(this, u0 % level(l), l, t, 'u0_after_copy')
 
       ! Initialize spacetime solution ....................................
 

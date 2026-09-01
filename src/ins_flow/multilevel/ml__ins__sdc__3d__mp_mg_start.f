@@ -16,20 +16,25 @@ contains
   !-----------------------------------------------------------------------------
   !> Print velocity divergence at every temporal node during the FMG start.
 
-  subroutine PrintStartDivergence(this, u, l, stage)
+  subroutine PrintStartDivergence(this, u, l, t, dt, stage)
     class(ML_INS_SDC_Method_3D), intent(in) :: this
     class(SpacetimeVariable_3D), intent(in) :: u
     integer, intent(in) :: l
+    real(RNP), intent(in) :: t, dt
     character(len=*), intent(in) :: stage
 
     type(INS_FlowCharacteristics_3D), save :: flow_char
+    real(RNP), allocatable :: t_col(:)
     integer :: i
 
     if (.not. this % transfer_divergence_diagnostics) return
 
+    allocate(t_col(0:u % po_t))
+    t_col = this % ml_op_u % sdc(l) % CollocationPoints(t, dt)
+
     do i = 0, u % po_t
       call flow_char % Evaluate( ins_op = this % ins_op(l)    &
-                               , t      = ZERO                &
+                               , t      = t_col(i)            &
                                , u      = u % var(i,1) % val )
       if (this % ins_op(l) % mesh % part == 0) then
         !$omp master
@@ -39,6 +44,8 @@ contains
         !$omp end master
       end if
     end do
+
+    deallocate(t_col)
 
   end subroutine PrintStartDivergence
 
@@ -119,7 +126,7 @@ contains
 
     ! Predictor .............................................................
 
-    call PrintStartDivergence( this, u_sdc % level(1), 1 &
+    call PrintStartDivergence( this, u_sdc % level(1), 1, t, dt &
                              , 'coarse_before_predictor'   )
 
     call this % SDC_Predictor( l        = 1                    &
@@ -128,7 +135,7 @@ contains
                              , u0       = u0       % level(1)  &
                              , u_sdc    = u_sdc    % level(1)  )
 
-    call PrintStartDivergence( this, u_sdc % level(1), 1 &
+    call PrintStartDivergence( this, u_sdc % level(1), 1, t, dt &
                              , 'coarse_after_predictor'    )
 
     ! Corrector .............................................................
@@ -146,14 +153,14 @@ contains
                              , nu_sdc   = nu_sdc   % level(1)  &
                              , g_sdc    = g_sdc    % level(1)  )
 
-    call PrintStartDivergence( this, u_sdc % level(1), 1 &
+    call PrintStartDivergence( this, u_sdc % level(1), 1, t, dt &
                              , 'coarse_after_corrector'    )
 
     if (l_top == 1) return
 
     ! interpolate to level 2 ................................................
 
-    call PrintStartDivergence( this, u_sdc % level(1), 1 &
+    call PrintStartDivergence( this, u_sdc % level(1), 1, t, dt &
                              , 'coarse_before_cf'          )
 
     call CF_SpacetimeInterpolation_3D( this % ml_op_u     &
@@ -167,7 +174,7 @@ contains
       u_sdc % level(2) % var(0,1) % val = u0 % level(2) % val
     end if
 
-    call PrintStartDivergence( this, u_sdc % level(2), 2 &
+    call PrintStartDivergence( this, u_sdc % level(2), 2, t, dt &
                              , 'fine_after_cf'             )
 
     ! coarse-to-fine FMG ....................................................
