@@ -31,6 +31,8 @@ contains
     real(RNP), allocatable :: t_col(:)
     real(RNP), allocatable :: dt_col(:)
     real(RNP), allocatable :: w(:,:,:,:,:)
+    real(RNP), allocatable :: mu(:,:,:,:)
+    real(RNP), allocatable :: nu(:,:,:,:)
 
     integer :: m, np, po, n_sub, po_t
     real(RNP) :: t_m
@@ -62,6 +64,8 @@ contains
       ins_ti = INS_Integrator_Euler_3D(problem, ins_op, ins_ti_euler_opt)
 
       allocate(w(np,np,np,mesh%n_elem,4),source=ZERO)
+      allocate(mu(np,np,np,mesh%n_elem), source=ins_op % mu_0)
+      allocate(nu(np,np,np,mesh%n_elem), source=ins_op % nu_0)
 
       ! Predictor always starts from the physical initial state.
       call SetArray(w(:,:,:,:,:),u0 % val(:,:,:,:,:),multi=.true.)
@@ -77,7 +81,7 @@ contains
           t_m = t_col(m-1)
         end if
 
-        call ins_ti % TimeStep(t_m,dt_col(m),w)
+        call ins_ti % TimeStep(t_m, dt_col(m), mu, nu, w)
 
         call SetArray(u_sdc % var(m,1) % val(:,:,:,:,:), &
                       w(:,:,:,:,:),multi=.true.)
@@ -85,6 +89,7 @@ contains
       end do
 
       deallocate(w)
+      deallocate(mu,nu)
       deallocate(t_col,dt_col)
 
     end associate

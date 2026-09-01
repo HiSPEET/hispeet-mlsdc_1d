@@ -171,13 +171,15 @@ contains
   !-----------------------------------------------------------------------------
   !> Execution of a multilevel SDC time step
 
-subroutine TimeStep(this, t, dt, u, first, last)
+subroutine TimeStep(this, t, dt, mu, nu, u, first, last)
 
   use mpi
 
   class(ML_INS_Integrator_SDC_3D), intent(inout) :: this
   real(RNP),                 intent(inout) :: t
   real(RNP),                 intent(in)    :: dt
+  class(ML_MeshVariable_3D), intent(inout) :: mu
+  class(ML_MeshVariable_3D), intent(inout) :: nu
   class(ML_MeshVariable_3D), intent(inout) :: u
   logical,         optional, intent(in)    :: first
   logical,         optional, intent(in)    :: last
@@ -352,7 +354,13 @@ end subroutine TimeStep
     type(MPI_Comm), intent(in) :: comm
 
     call MPI_Bcast(this % n_cyc, 1, MPI_INTEGER, root, comm)
+    call MPI_Bcast(this % n_coarse, 1, MPI_INTEGER, root, comm)
+    call MPI_Bcast(this % n_pre, 1, MPI_INTEGER, root, comm)
     call MPI_Bcast(this % post_smooth, 1, MPI_LOGICAL, root, comm)
+    call MPI_Bcast(this % po_t, max_n_level, MPI_INTEGER, root, comm)
+    call MPI_Bcast(this % ne_t, max_n_level, MPI_INTEGER, root, comm)
+    call MPI_Bcast(this % nodes_t, len(this % nodes_t), MPI_CHARACTER, root, comm)
+    call this % sdc % Bcast(root, comm)
 
   end subroutine Bcast_ML_INS_Integrator_SDC_Options_3D
 

@@ -29,6 +29,7 @@ module INS__Flow_Characteristics__3D
   use Array_Assignments
   use Array_Reductions
   use XMPI
+  use Execution_Control, only: Error
 
   use Trace_Operators__3D
   use TPO__Div__3D
@@ -84,8 +85,8 @@ contains
     class(INS_FlowCharacteristics_3D), intent(inout) :: this
     class(INS_Operator_3D), intent(in) :: ins_op
     real(RNP),              intent(in) :: t
-    real(RNP), contiguous,  intent(in) :: mu(:,:,:,:)
-    real(RNP), contiguous,  intent(in) :: nu(:,:,:,:)
+    real(RNP), contiguous, optional, intent(in) :: mu(:,:,:,:)
+    real(RNP), contiguous, optional, intent(in) :: nu(:,:,:,:)
     real(RNP), contiguous,  intent(in) :: u(:,:,:,:,:)
     real(RNP), optional,    intent(in) :: dt
     real(RNP), optional,    intent(in) :: volume
@@ -115,6 +116,13 @@ contains
 
     logical :: complete
     integer :: b, e, i, j, k, na, nc, ne, np
+
+    if (present(diss)) then
+      if (diss .and. (.not. present(mu) .or. .not. present(nu))) then
+        call Error('INS_FlowCharacteristics_3D % Evaluate', &
+                   'mu and nu are required when dissipation is requested')
+      end if
+    end if
 
     if (present(leaf)) then
       complete = .not. leaf

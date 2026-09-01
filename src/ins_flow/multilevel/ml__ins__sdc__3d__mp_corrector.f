@@ -62,9 +62,9 @@ contains
     integer, intent(in) :: n_sweep
     !< number of correction sweep
 
-    class(SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+    class(SpacetimeVariable_3D), intent(inout) :: mu_sdc
     !< μ, kinematic bulk viscosity
-    class(SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc
+    class(SpacetimeVariable_3D), intent(inout) :: nu_sdc
     !< ν, kinematic shear viscosity
 
     class(SpacetimeVariable_3D), optional, intent(in) :: g_sdc
@@ -208,8 +208,8 @@ contains
         call this % ins_op(l) % GetVariableViscosity( &
           t, u0 % val, mu_0, nu_0)
       else
-        mu_0 = ZERO
-        nu_0 = ZERO
+        mu_0 = this % ins_op(l) % mu_0
+        nu_0 = this % ins_op(l) % nu_0
       end if
 
       do b = 1, mesh % n_bound
@@ -224,9 +224,6 @@ contains
       end do
 
       associate( u_0 => u0 % val )
-
-        call this % ins_op(l) % GetVariableViscosity &
-          (t, u_0, mu_0, nu_0)
 
         call PrepStep( this , l    = l       &
                             , m    = 0       &
@@ -251,8 +248,10 @@ contains
         ! Old-sweep quantities at the fixed left boundary
         associate( u_0 => u0 % val )
 
-          call this % ins_op(l) % GetVariableViscosity &
-            (t, u_0, mu_0, nu_0)
+          if (this % ins_op(l) % HasVariableViscosity()) then
+            call this % ins_op(l) % GetVariableViscosity &
+              (t, u_0, mu_0, nu_0)
+          end if
 
           call PrepSweep( this , l    = l        &
                                , m    = 0        &
@@ -274,8 +273,10 @@ contains
                    , mu_m => mu_sdc % var(m,1) % val(:,:,:,:,1) &
                    , nu_m => nu_sdc % var(m,1) % val(:,:,:,:,1) )
 
-            call this % ins_op(l) % GetVariableViscosity &
-              (t_col(m), u_m, mu_m, nu_m)
+            if (this % ins_op(l) % HasVariableViscosity()) then
+              call this % ins_op(l) % GetVariableViscosity &
+                (t_col(m), u_m, mu_m, nu_m)
+            end if
 
 
             call PrepSweep( this , l    = l                     &

@@ -177,9 +177,9 @@ module ML__INS__SDC__3D
       !< spacetime RHS
       integer, intent(in) :: n_sweep
       !< sweep number
-      class(SpacetimeVariable_3D), optional, intent(inout) :: mu_sdc
+      class(SpacetimeVariable_3D), intent(inout) :: mu_sdc
       !< spacetime bulk viscosity
-      class(SpacetimeVariable_3D), optional, intent(inout) :: nu_sdc
+      class(SpacetimeVariable_3D), intent(inout) :: nu_sdc
       !< spacetime shear viscosity
       class(SpacetimeVariable_3D), optional, intent(in) :: g_sdc
       !< spacetime FAS RHS

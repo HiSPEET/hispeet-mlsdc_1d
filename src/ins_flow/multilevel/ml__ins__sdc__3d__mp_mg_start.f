@@ -28,7 +28,9 @@ contains
     if (.not. this % transfer_divergence_diagnostics) return
 
     do i = 0, u % po_t
-      call flow_char % Evaluate( this % ins_op(l), ZERO, u % var(i,1) % val )
+      call flow_char % Evaluate( ins_op = this % ins_op(l)    &
+                               , t      = ZERO                &
+                               , u      = u % var(i,1) % val )
       if (this % ins_op(l) % mesh % part == 0) then
         !$omp master
         write(*,'(A,1X,A,1X,A,I0,1X,A,I0,1X,A,ES24.16)') &
