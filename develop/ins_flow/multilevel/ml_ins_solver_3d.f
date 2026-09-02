@@ -107,8 +107,9 @@ program ML_INS_Solver_3D
   integer :: flux_freq  = 0 ! boundary fluxes: output frequency
   integer :: avg_rate   = 0 ! sampling rate for averaging, 0 if none
   integer :: vtk_mode   = 0 ! VTK export mode, 0/1/2/3: none/all/active/leafs
+  integer :: vtk_freq   = 0 ! step frequency, 0 retains legacy final output
 
-  namelist/control_prm/ eval_diss, char_freq, flux_freq, avg_rate, vtk_mode
+  namelist/control_prm/ eval_diss, char_freq, flux_freq, avg_rate, vtk_mode, vtk_freq
 
   ! restart options
   character(len=80) :: restart_tag_in  = ''  ! tag for restart input files
@@ -182,6 +183,9 @@ program ML_INS_Solver_3D
   ! variables ..................................................................
 
   real(RNP) :: t ! problem time
+  real(RNP) :: time_step_start
+  real(RNP) :: time_integration_local
+  real(RNP) :: time_integration
 
   type(ML_MeshVariable_3D), save :: var   ! solution and averaged variables
   type(ML_MeshVariable_3D), save :: u     ! handle for solution
@@ -210,6 +214,7 @@ program ML_INS_Solver_3D
   character(:), allocatable :: restart_file ! restart parameter file
   character(:), allocatable :: mesh_file    ! multilevel mesh file
   character(:), allocatable :: data_file    ! multilevel data file
+  character(len=80) :: vtk_file
 
   character(len=20), allocatable :: var_name(:)
   character(len=20), allocatable :: vtk_name(:)
@@ -293,6 +298,7 @@ program ML_INS_Solver_3D
   call XMPI_Bcast( flux_freq           , 0, comm)
   call XMPI_Bcast( avg_rate            , 0, comm)
   call XMPI_Bcast( vtk_mode            , 0, comm)
+  call XMPI_Bcast( vtk_freq            , 0, comm)
   call XMPI_Bcast( restart_tag_in      , 0, comm)
   call XMPI_Bcast( restart_tag_out     , 0, comm)
   call XMPI_Bcast( restart_adjust      , 0, comm)
@@ -621,9 +627,20 @@ program ML_INS_Solver_3D
   call ml_ins_char % PrintHeader()
   call ml_ins_char % PrintValues('#init#')
 
+  ! In sequence mode, export the initial numerical solution as frame zero.
+  if (vtk_mode > 0 .and. vtk_freq > 0) then
+    call ml_ins % CalibratePressure(u)
+    write(vtk_file,'(A,"_",I4.4)') trim(flow_case), 0
+    call var % ExportVTK(ml_ins%ml_op_u, file = trim(vtk_file), mode = vtk_mode)
+  end if
+
+  time_integration_local = ZERO
+
   do nt = 1, nt_max
     first = nt == 1
     last  = t + dt >= t_end .or. nt == nt_max
+
+    time_step_start = MPI_Wtime()
 
     select case(method)
     case(1)
@@ -631,6 +648,9 @@ program ML_INS_Solver_3D
     case(2)
       call ml_sdc_int % TimeStep(t, dt, mu, nu, u, first, last)
     end select
+
+    time_integration_local = time_integration_local &
+                           + MPI_Wtime() - time_step_start
 
     perform_average = avg_rate > 0 .and. mod(nt, max(avg_rate,1)) == 0
     print_ins_char  = mod(nt, char_freq) == 0 .or. last
@@ -659,10 +679,22 @@ program ML_INS_Solver_3D
       call ml_ins_flux% PrintValues()
     end if
 
+    if (vtk_mode > 0 .and. vtk_freq > 0) then
+      if (mod(nt, vtk_freq) == 0 .or. last) then
+        call ml_ins % CalibratePressure(u)
+        write(vtk_file,'(A,"_",I4.4)') trim(flow_case), nt
+        call var % ExportVTK(ml_ins%ml_op_u, file = trim(vtk_file), mode = vtk_mode)
+      end if
+    end if
+
     if (last) exit
   end do
 
+  call XMPI_Reduce( time_integration_local, time_integration &
+                  , MPI_MAX, 0, comm )
+
   if (rank == 0) then
+    write(*,'(A,1X,ES24.16)') '#TIME_INTEGRATION#', time_integration
     write(*,*)
   end if
 
@@ -691,7 +723,7 @@ program ML_INS_Solver_3D
   !-----------------------------------------------------------------------------
   ! Write plot files
 
-  EXPORT_VTK: if (vtk_mode > 0) then
+  EXPORT_VTK: if (vtk_mode > 0 .and. vtk_freq <= 0) then
 
     if (rank == 0) then
       write(*,'(A)') 'writing VTK file'
