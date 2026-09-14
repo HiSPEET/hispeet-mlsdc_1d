@@ -195,8 +195,10 @@ contains
     ! Error due to truncation
     select case(nodes)
     case('L')
+      ! 2*px = 2M - 2
       p_fit = 2*px
     case('RR')
+      ! 2*px = 2M - 1
       p_fit = 2*px + 1
     case default
       p_fit = px + 1
