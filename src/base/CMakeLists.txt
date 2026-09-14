@@ -95,6 +95,7 @@ set ( UTILITIES
 set ( SPECTRAL_ELEMENT
 
       spectral_element/error_estimation.f
+      spectral_element/error_estimation__3d.f
       spectral_element/standard_element_operators__1d.f
       spectral_element/cg__element_operators__1d.f
       spectral_element/dg__element_operators__1d.f
