@@ -101,7 +101,7 @@ program Conservation_Law_ML
   real(RNP)                  :: err_max, t_run, t_run_0
   logical                    :: exists
   integer                    :: io, stat
-  integer                    :: l, nt, i, k, j, m, po, nc, ne, e, p
+  integer                    :: l, nt, i, k, j, m, po, pt, nc, ne, e, p
   type(CheckAdaptivity)       :: adapt
   type(ErrorEstimator)       :: err_est
   type(level_block), allocatable :: err_embedded(:)
@@ -279,6 +279,7 @@ program Conservation_Law_ML
     do l = 1, n_level
       associate( nodes => mlsdc % level(l) % cl_sdc % nodes &
                , po    => mlsdc_opt % p_space(l)            &
+               , pt    => mlsdc_opt % p_time(l)             &
                , mt    => mlsdc % level(l) % m_time         )
 
         po = ubound(u_h % level(l) % val, 1)
@@ -288,8 +289,8 @@ program Conservation_Law_ML
         seop = StandardElementOperators_1D(po, 'L')
         call seop % Get_Inverse_Legendre_VDM(VL_inv(l,1) % arr)
 
-        allocate(VL_inv(l,2) % arr(0:mt,0:mt))
-        seop = StandardElementOperators_1D(mt, nodes)
+        allocate(VL_inv(l,2) % arr(0:pt,0:pt))
+        seop = StandardElementOperators_1D(pt, nodes)
         call seop % Get_Inverse_Legendre_VDM(VL_inv(l,2) % arr)
 
       end associate
@@ -431,8 +432,13 @@ program Conservation_Law_ML
 
             err_2_t = 0
             do p = 0, po
-              call err_est % Error_Est_1D( u_h(p,e,1,:,nt), N, decay &
-                                         , .true., nodes, VL_inv_t    )
+              if (nodes == 'RR') then
+                call err_est % Error_Est_1D( u_h(p,e,1,1:mt,nt), N, decay &
+                                           , .true., nodes, VL_inv_t       )
+              else
+                call err_est % Error_Est_1D( u_h(p,e,1,0:pt,nt), N, decay &
+                                           , .true., nodes, VL_inv_t       )
+              end if
               err_2_t = err_2_t + Me(p) * err_est % err_est**2
             end do
             err_2_t = sqrt(err_2_t)

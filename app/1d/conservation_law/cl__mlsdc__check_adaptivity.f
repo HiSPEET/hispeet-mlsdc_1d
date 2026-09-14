@@ -66,7 +66,7 @@ contains
     real(RNP) :: err, err_2, err_2_s, err_2_t, err_2_emb
     real(RNP) :: temp_err, tref, tcoar, err_max
     integer   :: c, e, i, j, k, l
-    integer   :: l_top, ne, po, mt, nt, nc
+    integer   :: l_top, ne, po, pt, mt, nt, nc
     real(RNP), allocatable :: u_le_t(:,:), u_le_s(:)
     integer,   allocatable :: switch(:)
 
@@ -83,7 +83,7 @@ contains
       do l = 1, l_top - 1
         associate(nodes => mlsdc % level(l) % cl_sdc % nodes)
           po = ubound(u_h%level(l)%val, 1)
-          mt = ubound(u_h%level(l)%val, 4)
+          pt = mlsdc % level(l) % p_time
 
           ! spatial
           allocate(VL_inv(l,1)%arr(0:po,0:po))
@@ -91,8 +91,8 @@ contains
           call seop % Get_Inverse_Legendre_VDM(VL_inv(l,1)%arr)
 
           ! temporal
-          allocate(VL_inv(l,2)%arr(0:mt,0:mt))
-          seop = StandardElementOperators_1D(mt, nodes)
+          allocate(VL_inv(l,2)%arr(0:pt,0:pt))
+          seop = StandardElementOperators_1D(pt, nodes)
           call seop % Get_Inverse_Legendre_VDM(VL_inv(l,2)%arr)
         end associate
       end do
@@ -117,6 +117,7 @@ contains
         ne = ubound(u_h%level(l)%val, 2)
         nc = ubound(u_h%level(l)%val, 3)
         mt = ubound(u_h%level(l)%val, 4)
+        pt = mlsdc % level(l) % p_time
         nt = ubound(u_h%level(l)%val, 5)
 
         allocate(switch(ne), source = 0)
@@ -156,8 +157,15 @@ contains
             ! temporal Mavriplis truncation
             err_2_t = 0
             do j = 0, po
-              call err_est % Error_Est_1D( uh(j,i,c,:,nt), N, decay       &
-                                         , .true., nodes, VL_inv(l,2)%arr )
+              if (nodes == 'RR') then
+                call err_est % Error_Est_1D( uh(j,i,c,1:mt,nt), N, decay &
+                                           , .true., nodes               &
+                                           , VL_inv(l,2)%arr             )
+              else
+                call err_est % Error_Est_1D( uh(j,i,c,0:pt,nt), N, decay &
+                                           , .true., nodes               &
+                                           , VL_inv(l,2)%arr             )
+              end if
               err_2_t = err_2_t + Me(j) * (err_est%err_est)**2
             end do
             err_2_t = sqrt(err_2_t)
@@ -178,13 +186,17 @@ contains
 
           elseif (error_est_switch == 4) then
             allocate(u_le_s(0:po), source = ZERO)
-            allocate(u_le_t(0:po,0:mt), source = ZERO)
+            allocate(u_le_t(0:po,0:pt), source = ZERO)
             u_le_s(:) = matmul(VL_inv(l,1)%arr, uh(:,i,c,mt,nt))
             do j = 0, po
-              u_le_t(j,:) = matmul(VL_inv(l,2)%arr, uh(j,i,c,:,nt))
+              if (nodes == 'RR') then
+                u_le_t(j,:) = matmul(VL_inv(l,2)%arr, uh(j,i,c,1:mt,nt))
+              else
+                u_le_t(j,:) = matmul(VL_inv(l,2)%arr, uh(j,i,c,0:pt,nt))
+              end if
             end do
             err_2_s = abs(u_le_s(po))
-            err_2_t = maxval(abs(u_le_t(:,mt)))
+            err_2_t = maxval(abs(u_le_t(:,pt)))
             err_2   = sqrt(err_2_s**2 + err_2_t**2)
             deallocate(u_le_s, u_le_t)
           else
