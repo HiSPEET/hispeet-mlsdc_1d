@@ -191,12 +191,13 @@ contains
     ! ε = (c/σ * exp(-σ*(po+1)) + 2upo²/(2*po+1))^0.5 for exponential decay
     ! ε = (c/(σ-1)*(po+1)^(1-σ) + 2upo²/(2*po+1))^0.5 for algebraic decay
 
+    ! M = px + 1 is the number of collocation points.
     ! Error due to truncation
     select case(nodes)
     case('L')
-      p_fit = 2*px - 2
+      p_fit = 2*px
     case('RR')
-      p_fit = 2*px - 1
+      p_fit = 2*px + 1
     case default
       p_fit = px + 1
     end select
