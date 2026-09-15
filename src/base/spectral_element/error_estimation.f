@@ -28,11 +28,11 @@ contains
   !-----------------------------------------------------------------------------
   !> Error estimator 1D
 
-  subroutine Error_Est_1D(this, u, N, decay, temporal, nodes, VL_inv)
+  subroutine Error_Est_1D(this, u, N, decay, quad, temporal, nodes, VL_inv)
     class(ErrorEstimator), intent(inout) :: this
     real(RNP),       intent(in) :: u(:)
     integer,         intent(in) :: N, decay
-    logical,         intent(in) :: temporal
+    logical,         intent(in) :: quad, temporal
     character(len=*), intent(in) :: nodes
     real(RNP),       intent(in) :: VL_inv(:,:)
 
@@ -41,13 +41,8 @@ contains
     px = size(u) - 1
 
     ! Legendre coefficients u_le = VL_inv * u
-    if (temporal) then
       this % err_est = Error_1D( matmul(VL_inv, u), px, decay &
-                               , N, .false., temporal, nodes  )
-    else
-      this % err_est = Error_1D( matmul(VL_inv, u), px, decay &
-                               , N, .true., temporal, nodes   )
-    end if
+                               , N, quad, temporal, nodes  )
 
   end subroutine Error_Est_1D
 
