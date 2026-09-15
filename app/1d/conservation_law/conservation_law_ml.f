@@ -101,7 +101,7 @@ program Conservation_Law_ML
   real(RNP)                  :: err_max, t_run, t_run_0
   logical                    :: exists
   integer                    :: io, stat
-  integer                    :: l, nt, i, k, j, m, po, pt, nc, ne, e, p
+  integer                    :: l, nt, i, k, j, m, po, nc, ne, e, p
   type(CheckAdaptivity)       :: adapt
   type(ErrorEstimator)       :: err_est
   type(level_block), allocatable :: err_embedded(:)
@@ -416,6 +416,7 @@ program Conservation_Law_ML
         associate( u_h      => u_h % level(l) % val                   &
                  , ne       => mlsdc_opt % n_space(l)                 &
                  , po       => mlsdc_opt % p_space(l)                 &
+                 , pt       => mlsdc_opt % p_time(l)                  &
                  , mt       => mlsdc % level(l) % m_time              &
                  , nt       => mlsdc_opt % n_time(l)                  &
                  , Me       => mlsdc % level(l) % cl_operator % Me    &
@@ -426,18 +427,18 @@ program Conservation_Law_ML
 
           write(io,*) '# ne, err_est'
           do e = 1, ne
-            call err_est % Error_Est_1D( u_h(:,e,1,mt,nt), N, decay &
-                                       , .false., 'L', VL_inv_s      )
+            call err_est % Error_Est_1D( u_h(:,e,1,mt,nt), N, decay    &
+                                       ,.true., .false., 'L', VL_inv_s )
             err_2_s = sqrt(dx / 2) * err_est % err_est
 
             err_2_t = 0
             do p = 0, po
               if (nodes == 'RR') then
-                call err_est % Error_Est_1D( u_h(p,e,1,1:mt,nt), N, decay &
-                                           , .true., nodes, VL_inv_t       )
+                call err_est % Error_Est_1D( u_h(p,e,1,1:mt,nt), N, decay     &
+                                           , .false., .true., nodes, VL_inv_t )
               else
-                call err_est % Error_Est_1D( u_h(p,e,1,0:pt,nt), N, decay &
-                                           , .true., nodes, VL_inv_t       )
+                call err_est % Error_Est_1D( u_h(p,e,1,0:pt,nt), N, decay     &
+                                           , .false., .true., nodes, VL_inv_t )
               end if
               err_2_t = err_2_t + Me(p) * err_est % err_est**2
             end do

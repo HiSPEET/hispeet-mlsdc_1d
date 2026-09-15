@@ -150,8 +150,8 @@ contains
           elseif (error_est_switch == 2) then
             ! spatial
             err_2_s = 0
-            call err_est % Error_Est_1D( uh(:,i,c,mt,nt), N, decay        &
-                                       , .false., nodes, VL_inv(l,1)%arr )
+            call err_est % Error_Est_1D( uh(:,i,c,mt,nt), N, decay, .true. &
+                                       , .false., nodes, VL_inv(l,1)%arr   )
             err_2_s = sqrt(dx/2) * err_est%err_est
 
             ! temporal Mavriplis truncation
@@ -159,11 +159,11 @@ contains
             do j = 0, po
               if (nodes == 'RR') then
                 call err_est % Error_Est_1D( uh(j,i,c,1:mt,nt), N, decay &
-                                           , .true., nodes               &
+                                           , .false., .true., nodes      &
                                            , VL_inv(l,2)%arr             )
               else
                 call err_est % Error_Est_1D( uh(j,i,c,0:pt,nt), N, decay &
-                                           , .true., nodes               &
+                                           , .false., .true., nodes      &
                                            , VL_inv(l,2)%arr             )
               end if
               err_2_t = err_2_t + Me(j) * (err_est%err_est)**2
