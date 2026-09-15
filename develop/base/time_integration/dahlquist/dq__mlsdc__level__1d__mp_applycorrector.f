@@ -67,7 +67,7 @@ contains
       allocate(F_ex_new (0:n_sub))
       allocate(F_im_new (0:n_sub))
 
-      allocate(t_sub(0:n_sub), dt_sub(0:n_sub))
+      allocate(t_sub(0:n_sub), dt_sub(1:n_sub))
 
       t_0 = ZERO
       dt_step = dt / n_time
@@ -77,7 +77,6 @@ contains
       Steps: do n = 1, n_time
 
         t_sub  = sdc % SubintervalPoints(t_0 + (n-1)*dt_step, dt_step)
-        dt_sub(0)       = ZERO
         dt_sub(1:n_sub) = t_sub(1:n_sub) - t_sub(0:n_sub-1)
 
         ! prerequisites for SDC sweeps
@@ -88,7 +87,7 @@ contains
         ! RHS for corrector
         do m = 0, n_sub
           call sdc % CorrectorRHS ( lambda    &
-                                  , dt_sub(m) &
+                                  , dt_sub(max(m,1)) &
                                   , u(m,n)    &
                                   , F_ex(m)   &
                                   , F_im(m)   )
