@@ -337,7 +337,7 @@ program Conservation_Law_ML
     case(3)
 
       ! FMG start
-      call CL_MLSDC_FMG_1D( mlsdc, t, dt_slab, 1, 2, n_coarse &
+      call CL_MLSDC_FMG_1D( mlsdc, t, dt_slab, 1, 1, n_coarse &
                           , post_smooth, u_h, u_x              )
 
     end select
