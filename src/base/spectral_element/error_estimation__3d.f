@@ -218,8 +218,6 @@ contains
       end do
     end do
 
-    write(*,*) "trunc, emb = ", err_trunc, err_emb
-
     err_t = max(err_trunc, err_emb)
     err_t = sqrt(err_t)
 
