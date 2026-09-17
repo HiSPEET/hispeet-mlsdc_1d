@@ -13,7 +13,7 @@ module Error_Estimator__3D
   use Kind_Parameters, only: RNP
   use Constants,       only: ZERO
 
-  use Error_Estimator
+  use Error_Estimator, only: Error_1D
 
   implicit none
   private
@@ -55,15 +55,13 @@ contains
                            VL_inv_z)
 
     ! Get 3D spatial truncation error
-    err_trunc = Calculate_truncation_error(u(:,:,:,mt), N, decay, nodes, &
-                                           VL_inv_x, VL_inv_y, VL_inv_z, &
-                                           Mx, My, Mz)
+    err_trunc = Calculate_truncation_error(u_le, N, decay, nodes)
     
     ! Get 3D spatial quadrature error
     err_quad = Calculate_quadrature_error(u_le)
 
     ! Calculate total spatial error estimate
-    this % err_est_s = err_trunc + err_quad
+    this % err_est_s = sqrt(err_trunc**2 + err_quad**2)
 
     ! Calculate temporal (truncation) error estimate
     this % err_est_t = Calculate_temporal_error(u, v, N, decay, nodes, VL_inv_t, &
@@ -73,81 +71,80 @@ contains
     
   function Compute_u_le_3D(u, px, py, pz, VL_inv_x, VL_inv_y, &
                            VL_inv_z) result(u_le)
-    real(RNP), intent(in)  :: u(:,:,:)
-    real(RNP), intent(in) :: VL_inv_x(:,:), VL_inv_y(:,:), VL_inv_z(:,:)
-    integer,   intent(in)  :: px, py, pz
+    real(RNP), intent(in) :: u(0:,0:,0:)
+    real(RNP), intent(in) :: VL_inv_x(0:,0:), VL_inv_y(0:,0:), VL_inv_z(0:,0:)
+    integer, intent(in) :: px, py, pz
     real(RNP) :: u_le(0:px,0:py,0:pz)
-    real(RNP) :: line_x(0:px), line_y(0:py), line_z(0:pz)
-    integer   :: i, j, k
+    integer :: i, j, k
 
-    u_le = ZERO
-
-    ! Calculate only the three modal lines required for the quadrature error.
-    ! Contracting the two transverse directions first avoids forming the full
-    ! 3D coefficient tensor.
-    do i = 0, px
-      line_x(i) = dot_product(VL_inv_y(py,:), &
-                    matmul(u(i,:,:), VL_inv_z(pz,:)))
-    end do
-    u_le(:,py,pz) = matmul(VL_inv_x, line_x)
-
-    do j = 0, py
-      line_y(j) = dot_product(VL_inv_x(px,:), &
-                    matmul(u(:,j,:), VL_inv_z(pz,:)))
-    end do
-    u_le(px,:,pz) = matmul(VL_inv_y, line_y)
-
+    ! Transform every direction to obtain the full tensor of modal coefficients.
     do k = 0, pz
-      line_z(k) = dot_product(VL_inv_x(px,:), &
-                    matmul(u(:,:,k), VL_inv_y(py,:)))
+      do j = 0, py
+        u_le(:,j,k) = matmul(VL_inv_x, u(:,j,k))
+      end do
     end do
-    u_le(px,py,:) = matmul(VL_inv_z, line_z)
+    do k = 0, pz
+      do i = 0, px
+        u_le(i,:,k) = matmul(VL_inv_y, u_le(i,:,k))
+      end do
+    end do
+    do j = 0, py
+      do i = 0, px
+        u_le(i,j,:) = matmul(VL_inv_z, u_le(i,j,:))
+      end do
+    end do
 
   end function Compute_u_le_3D
 
-  function Calculate_truncation_error(u, N, decay, nodes, VL_inv_x, &
-           VL_inv_y, VL_inv_z, Mx, My, Mz) result(err_trunc)
+  ! Keep special handling local to the 3D caller. The shared 1D fit is unchanged.
+  function Estimate_modal_line(coeff, p, decay, N, quad, temporal, nodes) result(err)
+    real(RNP), intent(in) :: coeff(:)
+    integer, intent(in) :: p, decay, N
+    logical, intent(in) :: quad, temporal
+    character(*), intent(in) :: nodes
+    real(RNP) :: err
 
-    real(RNP),    intent(in) :: u(0:,0:,0:)
-    integer,      intent(in) :: N, decay
+    err = ZERO
+    ! The shared filter reads two entries; constant/zero modal lines have no tail.
+    if (p == 0 .or. all(coeff(2:) == ZERO)) then
+      if (quad) err = sqrt(2.0_RNP / real(2*p+1,RNP)) * abs(coeff(p+1))
+      return
+    end if
+    err = Error_1D(coeff, p, decay, N, quad, temporal, nodes)
+  end function Estimate_modal_line
+
+  function Calculate_truncation_error(u_le, N, decay, nodes) result(err_trunc)
+    real(RNP), intent(in) :: u_le(0:,0:,0:)
+    integer, intent(in) :: N, decay
     character(2), intent(in) :: nodes
-    real(RNP),    intent(in) :: VL_inv_x(0:,0:), VL_inv_y(0:,0:),VL_inv_z(0:,0:)
-    real(RNP),    intent(in) :: Mx(0:), My(0:), Mz(0:)
-    real(RNP)                :: err_trunc
-    type(ErrorEstimator)     :: est_1d
-    integer                  :: px, py, pz
-    integer                  :: i, j, k
+    real(RNP) :: err_trunc, line_error
+    integer :: px, py, pz, i, j, k
 
-    px = ubound(u, 1)
-    py = ubound(u, 2)
-    pz = ubound(u, 3)
-
+    px = ubound(u_le, 1)
+    py = ubound(u_le, 2)
+    pz = ubound(u_le, 3)
     err_trunc = ZERO
 
-    ! x-direction
+    ! Mavriplis line-by-line extrapolation with transverse Legendre norms.
+    ! Contributions unresolved in multiple directions are neglected.
     do j = 0, py
       do k = 0, pz
-        call est_1d % Error_Est_1D(u(:,j,k),N,decay,.false.,.false.,nodes,VL_inv_x)
-        err_trunc = err_trunc + My(j)*Mz(k) * est_1d % err_est **2
+        line_error = Estimate_modal_line(u_le(:,j,k), px, decay, N, .false., .false., nodes)
+        err_trunc = err_trunc + 4*line_error**2 / (real(2*j+1,RNP)*real(2*k+1,RNP))
       end do
     end do
-
-    ! y-direction
     do i = 0, px
       do k = 0, pz
-        call est_1d % Error_Est_1D(u(i,:,k),N,decay,.false.,.false.,nodes,VL_inv_y)
-        err_trunc = err_trunc + Mx(i)*Mz(k) * est_1d % err_est **2
+        line_error = Estimate_modal_line(u_le(i,:,k), py, decay, N, .false., .false., nodes)
+        err_trunc = err_trunc + 4*line_error**2 / (real(2*i+1,RNP)*real(2*k+1,RNP))
       end do
     end do
-
-    ! z-direction
     do i = 0, px
       do j = 0, py
-        call est_1d % Error_Est_1D(u(i,j,:),N,decay,.false.,.false.,nodes,VL_inv_z)
-        err_trunc = err_trunc + Mx(i)*My(j) * est_1d % err_est **2
+        line_error = Estimate_modal_line(u_le(i,j,:), pz, decay, N, .false., .false., nodes)
+        err_trunc = err_trunc + 4*line_error**2 / (real(2*i+1,RNP)*real(2*j+1,RNP))
       end do
     end do
-
     err_trunc = sqrt(err_trunc)
 
   end function Calculate_truncation_error
@@ -156,29 +153,23 @@ contains
     real(RNP), intent(in) :: u_le(0:,0:,0:)
     real(RNP)             :: err_quad
     integer               :: px, py, pz
-    integer               :: i
+    integer :: i, j, k
 
     px = ubound(u_le, 1)
     py = ubound(u_le, 2)
     pz = ubound(u_le, 3)
-
     err_quad = ZERO
 
-    ! x-direction
-    do i = 0, px
-      err_quad = err_quad + 8*u_le(i,py,pz)**2 / ((2*i+1)*(2*py+1)*(2*pz+1))
+    ! Union of the highest-degree modal faces; count intersections only once.
+    do k = 0, pz
+      do j = 0, py
+        do i = 0, px
+          if (i /= px .and. j /= py .and. k /= pz) cycle
+          err_quad = err_quad + 8*u_le(i,j,k)**2 / &
+            (real(2*i+1,RNP)*real(2*j+1,RNP)*real(2*k+1,RNP))
+        end do
+      end do
     end do
-
-    ! y-direction
-    do i = 0, py
-      err_quad = err_quad + 8*u_le(px,i,pz)**2 / ((2*px+1)*(2*i+1)*(2*pz+1))
-    end do
-
-    ! z-direction
-    do i = 0, pz
-      err_quad = err_quad + 8*u_le(px,py,i)**2 / ((2*px+1)*(2*py+1)*(2*i+1))
-    end do
-
     err_quad = sqrt(err_quad)
 
   end function Calculate_quadrature_error
@@ -192,7 +183,6 @@ contains
     real(RNP),    intent(in) :: VL_inv_t(0:,0:)
     real(RNP),    intent(in) :: Mx(0:), My(0:), Mz(0:)
     real(RNP)                :: err_trunc, err_emb, err_t
-    type(ErrorEstimator)     :: est_1d
     integer                  :: px, py, pz, mt
     integer                  :: i, j, k
 
@@ -209,8 +199,9 @@ contains
       do j = 0, py
         do k = 0, pz
           ! Mavriplis truncation
-          call est_1d % Error_Est_1D(u(i,j,k,:),N,decay,.false.,.true.,nodes,VL_inv_t)    
-          err_trunc = err_trunc + Mx(i)*My(j)*Mz(k) * est_1d%err_est**2
+          err_trunc = err_trunc + Mx(i)*My(j)*Mz(k) * &
+            Estimate_modal_line(matmul(VL_inv_t,u(i,j,k,:)), &
+                                mt, decay, N, .false., .true., nodes)**2
 
           ! Embedded error
           err_emb = err_emb + Mx(i)*My(j)*Mz(k) * (u(i,j,k,mt) - v(i,j,k,mt))**2
