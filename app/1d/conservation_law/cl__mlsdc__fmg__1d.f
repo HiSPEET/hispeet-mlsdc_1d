@@ -24,18 +24,19 @@ contains
   !> Index f indicates the finer grid of the iteration
   !> Index c indicates the coarser grid of the iteration
 
-  subroutine CL_MLSDC_FMG_1D( mlsdc, t, dt, n_s, n_C, n_coarse &
-                            , post_smooth, u, u_x                )
+  subroutine CL_MLSDC_FMG_1D( mlsdc, t, dt, n_s, n_C, n_coarse  &
+                            , post_smooth, u, u_x, coarse_reset )
     class(CL_MLSDC_1D),          intent(in)    :: mlsdc
     real(RNP),                   intent(in)    :: t   !< start time
     real(RNP),                   intent(in)    :: dt  !< thickness of time slab
-    integer,                     intent(in)    :: n_s
-      !! number of smoothing sweeps
+    integer,                     intent(in)    :: n_s !< number of smoothing sweeps
     integer,                     intent(in)    :: n_C !< cycles per added level
     integer,                     intent(in)    :: n_coarse !< coarse sweeps
     logical,                     intent(in)    :: post_smooth
     class(CL_MLSDC_Variable_1D), intent(inout) :: u   !< approximate solution
     class(CL_MLSDC_Variable_1D), intent(inout) :: u_x !< exact solution
+    logical, optional,            intent(in)   :: coarse_reset
+      !< use projected fine solution as coarse initial iterate [.true.]
 
     ! internal variables .......................................................
     integer :: l, l_top
@@ -43,8 +44,12 @@ contains
 
     integer :: c, i, nc, ne_c
     logical,   allocatable, save :: mask(:)
+    logical :: reset_coarse
 
     ! initialization ...........................................................
+
+    reset_coarse = .true.
+    if (present(coarse_reset)) reset_coarse = coarse_reset
 
     ! identify top level
     do l_top = 1, size(mlsdc % level)
@@ -72,7 +77,8 @@ contains
                , g_c  => g % level(l  ) % val )
 
         call CL_MLSDC_V_Cycle_1D( mlsdc, t, dt, 1, 1, n_coarse, n_C &
-                                , u, u_x, post_smooth, fmgl=l        )
+                                , u, u_x, post_smooth, fmgl=l        &
+                                , coarse_reset=reset_coarse          )
         ! interpolate to finer grid
         call mlsdc % level(l) % Interpolate_CF(u_c, Iu_c, complete=.false.)
 

@@ -60,8 +60,14 @@ program Test_Components_MLSDC
   integer   :: n_level  = 2     ! number of space-time levels
   integer   :: n_cycle  = 2     ! number of v-cycles
   integer   :: n_coarse = 2     ! number of coarse sweeps
+  integer   :: n_fmg_cycle = 1  ! cycles per added FMG level
+  character :: projection_method = 'I' ! I: interpolation, P: L2 projection
+  integer   :: projection_smooth = 0   ! spatial projection smoothing mode
+  logical   :: coarse_reset = .true.   ! initialize coarse iterate with Pu_f
 
-  namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse
+  namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse       &
+                              , n_fmg_cycle, projection_method           &
+                              , projection_smooth, coarse_reset
 
   integer :: p_space (max_n_level) = -1 ! polynomial degree of elements space
   integer :: n_space (max_n_level) = -1 ! number of elements in space
@@ -160,6 +166,8 @@ program Test_Components_MLSDC
 
   ! MLSDC options
   mlsdc_opt = CL_MLSDC_Options_1D(n_level)
+  mlsdc_opt % projection_method = projection_method
+  mlsdc_opt % projection_smooth = projection_smooth
   do l = 1, n_level
     mlsdc_opt % p_space (l) = p_space(l)
     mlsdc_opt % n_space (l) = n_space(l)
@@ -692,14 +700,15 @@ program Test_Components_MLSDC
       case(3)
 
         ! FMG start
-        call CL_MLSDC_FMG_1D( mlsdc, t_0, dt_slab, 1, 1, n_coarse &
-                            , .true., u_h, u_x                     )
+        call CL_MLSDC_FMG_1D( mlsdc, t_0, dt_slab, 1, n_fmg_cycle      &
+                            , n_coarse, .true., u_h, u_x, coarse_reset )
 
     end select
 
     ! enter v cycle
     call CL_MLSDC_V_Cycle_1D( mlsdc, t_0, dt_slab, 1, 1, n_coarse &
-                            , n_cycle, u_h, u_x, .true.             )
+                            , n_cycle, u_h, u_x, .true.             &
+                            , coarse_reset=coarse_reset             )
 
     call cpu_time(t_run)
 

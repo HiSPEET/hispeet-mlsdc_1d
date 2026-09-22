@@ -30,7 +30,8 @@ contains
   !> Index c indicates the coarser grid of the iteration
 
   subroutine CL_MLSDC_V_Cycle_1D(mlsdc, t, dt, n_s1, n_s2, n_coarse, n_cycle &
-                                , u, u_x, post_smooth, fmgl, err_embedded)
+                                , u, u_x, post_smooth, fmgl, err_embedded      &
+                                , coarse_reset)
     class(CL_MLSDC_1D), intent(in) :: mlsdc
     real(RNP), intent(in) :: t        !< start time
     real(RNP), intent(in) :: dt       !< thickness of time slab
@@ -44,6 +45,8 @@ contains
     integer, optional          , intent(in)    :: fmgl !< FMG top level
     type(level_block), allocatable, intent(out), optional :: err_embedded(:)
       !! embedded error
+    logical, optional, intent(in) :: coarse_reset
+      !! use projected fine solution as coarse initial iterate [.true.]
 
     ! internal variables .......................................................
 
@@ -55,8 +58,12 @@ contains
     integer :: c, l, l_top, i, j, nc
     integer :: ne_c, ne_f
     integer :: po, ne, mt, nt
+    logical :: reset_coarse
 
     ! initialization ...........................................................
+
+    reset_coarse = .true.
+    if (present(coarse_reset)) reset_coarse = coarse_reset
 
     ! identify top level
     do l_top = 1, size(mlsdc % level)
@@ -111,7 +118,7 @@ contains
           call mlsdc % level(l-1) % Restrict_FC(r_f, Rr_f)
 
 
-          ! account for boundary conditions in inactive or frozen elements
+          ! Preserve inactive/frozen entries; Project_FC updates active ones only.
           Pu_f = u_c
           call mlsdc % level(l) % Project_FC(u_f, Pu_f)
 
@@ -124,8 +131,8 @@ contains
           ! g_c = F(Pu_f)) + R(g_f - F(u_f))
           g_c = g_c + Rr_f
 
-          ! take newest fine grid solution as coarse solution
-          u_c = Pu_f
+          ! Adopt the projected fine iterate while retaining inactive entries.
+          if (reset_coarse) u_c = Pu_f
 
         end associate
       end do

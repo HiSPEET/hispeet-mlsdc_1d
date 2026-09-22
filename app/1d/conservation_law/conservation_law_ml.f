@@ -60,8 +60,14 @@ program Conservation_Law_ML
   integer   :: n_level  = 2    ! number of space-time levels
   integer   :: n_cycle  = 2    ! number of v-cycles
   integer   :: n_coarse = 2    ! number of coarse sweeps
+  integer   :: n_fmg_cycle = 1 ! cycles per added FMG level
+  character :: projection_method = 'I' ! I: interpolation, P: L2 projection
+  integer   :: projection_smooth = 0   ! spatial projection smoothing mode
+  logical   :: coarse_reset = .true.   ! initialize coarse iterate with Pu_f
 
-  namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse
+  namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse       &
+                              , n_fmg_cycle, projection_method           &
+                              , projection_smooth, coarse_reset
 
   integer :: p_space (max_n_level) = -1 ! polynomial degree of elements space
   integer :: n_space (max_n_level) = -1 ! number of elements in space
@@ -164,6 +170,8 @@ program Conservation_Law_ML
 
   ! MLSDC options
   mlsdc_opt = CL_MLSDC_Options_1D(n_level)
+  mlsdc_opt % projection_method = projection_method
+  mlsdc_opt % projection_smooth = projection_smooth
   do l = 1, n_level
     mlsdc_opt % p_space (l) = p_space(l)
     mlsdc_opt % n_space (l) = n_space(l)
@@ -337,14 +345,15 @@ program Conservation_Law_ML
     case(3)
 
       ! FMG start
-      call CL_MLSDC_FMG_1D( mlsdc, t, dt_slab, 1, 1, n_coarse &
-                          , post_smooth, u_h, u_x              )
+      call CL_MLSDC_FMG_1D( mlsdc, t, dt_slab, 1, n_fmg_cycle, n_coarse &
+                          , post_smooth, u_h, u_x, coarse_reset          )
 
     end select
 
     call CL_MLSDC_V_Cycle_1D( mlsdc, t, dt_slab, pre_sweep, 1, n_coarse &
                             , n_cycle, u_h, u_x, post_smooth             &
-                            , err_embedded=err_embedded                  )
+                            , err_embedded=err_embedded                   &
+                            , coarse_reset=coarse_reset                  )
 
     ! spread initial condition to the remaining collocation nodes
     if (i < nt) then

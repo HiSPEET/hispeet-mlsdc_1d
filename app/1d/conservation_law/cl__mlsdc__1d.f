@@ -60,10 +60,12 @@ module CL__MLSDC__1D
     type(DG_SchwarzOptions_1D) :: schwarz_root !< Schwarz opts for root level
     type(DG_SchwarzOptions_1D) :: schwarz_fine !< Schwarz opts for finer levels
 
+    !! Defaults used unless overridden by the calling driver before MLSDC setup !!
     character :: projection_method = 'I' !< fine-to-coarse projection method:
                                          !! 'P'  L² projection,
                                          !! 'I'  interpolation
 
+    !! Defaults used unless overridden by the calling driver before MLSDC setup !!
     integer :: projection_smooth = 0     !< discontinuities in 2:1 projection:
                                          !!  0   no smoothing
                                          !!  1   remove by linear blending
