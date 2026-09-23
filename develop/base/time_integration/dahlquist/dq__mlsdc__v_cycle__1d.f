@@ -44,7 +44,7 @@ contains
   !> Index c indicates the coarser grid of the iteration
 
   subroutine DQ_MLSDC_V_Cycle_1D( mlsdc, incremental, lambda, dt, n_s1, n_s2 &
-                                , n_coarse, n_cycle, u, fmgl                )
+                                , n_coarse, n_cycle, u, fmgl, coarse_reset  )
     type(DQ_MLSDC_1D), intent(inout) :: mlsdc
     logical,      intent(in) :: incremental
     complex(RNP), intent(in) :: lambda   !< lambda
@@ -55,6 +55,7 @@ contains
     integer,      intent(in) :: n_cycle  !< number of cycles to perform
     class(DQ_MLSDC_Variable_1D), intent(inout) :: u    !< approximate solution
     integer, optional,           intent(in)    :: fmgl !< FMG top level
+    logical, optional,           intent(in)    :: coarse_reset
 
     ! internal variables .......................................................
 
@@ -63,6 +64,7 @@ contains
     type(DQ_MLSDC_Variable_1D), allocatable, save :: v   ! auxiliary
 
     integer :: c, l, l_top
+    logical :: reset_coarse
 
     ! initialization ...........................................................
 
@@ -79,6 +81,9 @@ contains
       l_top = fmgl
     end if
 
+    reset_coarse = .true.
+    if (present(coarse_reset)) reset_coarse = coarse_reset
+
     do c = 1, n_cycle
 
       ! fine to coarse .........................................................
@@ -92,7 +97,8 @@ contains
                  , G_f  => G % level(l  ) % val &
                  , G_c  => G % level(l-1) % val &
                  , Pu_f => v % level(l-1) % val &
-                 , u_f  => u % level(l  ) % val )
+                 , u_f  => u % level(l  ) % val &
+                 , u_c  => u % level(l-1) % val )
     
           ! pre-smoothing
           call mlsdc % level(l) % ApplyCorrector( &
@@ -116,6 +122,11 @@ contains
           ! Gl. 8.5b in Multigrid techniques (1984, Achi Brandt)
           ! G_c = L(Pu_f)) + R(G_f - L(u_f))
           G_c = G_c + Rr_f
+
+          if (reset_coarse) then
+            ! initialize coarse iterate with projected fine solution
+            u_c = Pu_f
+          end if
 
         end associate
       end do

@@ -57,8 +57,10 @@ program Dahlquist_MLSDC
   integer   :: n_level  = 2     ! number of space-time levels
   integer   :: n_cycle  = 2    ! number of v-cycles
   integer   :: n_coarse = 2    ! number of coarse sweeps
+  logical   :: coarse_reset = .true. ! initialize coarse iterate with Pu_f
 
-  namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse
+  namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse &
+                              , coarse_reset
 
   integer :: p_time  (max_n_level)  = -1 ! polynomial degree of time step
   integer :: n_time  (max_n_level)  = -1 ! number of time steps in one slice
@@ -258,13 +260,15 @@ program Dahlquist_MLSDC
 
     ! FMG start
     call DQ_MLSDC_FMG_1D( &
-        mlsdc, incremental, lambda(i,j), dt_slab, 1, 1, n_coarse, u_h)
+        mlsdc, incremental, lambda(i,j), dt_slab, 1, 1, n_coarse, u_h &
+      , coarse_reset)
 
   end select
 
     ! enter v cycle
     call DQ_MLSDC_V_Cycle_1D( &
-        mlsdc, incremental, lambda(i,j), dt_slab, 1, 1, n_coarse, n_cycle, u_h)
+        mlsdc, incremental, lambda(i,j), dt_slab, 1, 1, n_coarse, n_cycle &
+      , u_h, coarse_reset=coarse_reset)
 
     do l = n_level, 1, -1
       associate( u_x    => u_x   % level(l) % val    &

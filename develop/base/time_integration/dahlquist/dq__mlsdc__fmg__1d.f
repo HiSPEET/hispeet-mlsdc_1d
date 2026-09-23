@@ -44,7 +44,7 @@ contains
   !> Index c indicates the coarser grid of the iteration
 
   subroutine DQ_MLSDC_FMG_1D( &
-      mlsdc, incremental, lambda, dt, n_s, n_cycle, n_coarse, u)
+      mlsdc, incremental, lambda, dt, n_s, n_cycle, n_coarse, u, coarse_reset)
     type(DQ_MLSDC_1D), intent(inout) :: mlsdc
     logical,      intent(in)  :: incremental
     complex(RNP), intent(in)  :: lambda    !< lambda
@@ -53,6 +53,7 @@ contains
     integer,      intent(in)  :: n_cycle   !< cycles per added level
     integer,      intent(in)  :: n_coarse  !< number of coarse sweeps
     class(DQ_MLSDC_Variable_1D),   intent(inout) :: u !< approximate solution
+    logical,      intent(in)  :: coarse_reset
 
     ! internal variables .......................................................
     integer :: l, l_top
@@ -88,7 +89,8 @@ contains
                , G_c  => G % level(l  ) % val )
 
         call DQ_MLSDC_V_Cycle_1D( &
-            mlsdc, incremental, lambda, dt, 1, 1, n_coarse, n_cycle, u, l)
+            mlsdc, incremental, lambda, dt, 1, 1, n_coarse, n_cycle, u, l &
+          , coarse_reset)
         ! interpolate to finer grid
         call mlsdc % level(l) % Interpolate_CF(u_c, Iu_c, complete=.true.)
 
