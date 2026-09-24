@@ -74,6 +74,13 @@ add_executable(conservation_law_ml conservation_law_ml.f)
 target_link_libraries(conservation_law_ml HiConservationLaw_1D)
 
 #===============================================================================
+# Restriction test (incremental vs. non-incremental)
+
+add_executable(restriction_c_matrix_test Restriction_C_Matrix_Test.f)
+
+target_link_libraries(restriction_c_matrix_test HiBase)
+
+#===============================================================================
 # Input files
 
 file( COPY
