@@ -18,8 +18,8 @@ program Restriction_Test
 
     ! initialization .........................................................
 
-    pt_c = 2
-    pt_f = 3
+    pt_c = 2 !M=3
+    pt_f = 3 !M=4
     nodes = 'RR'
     if (command_argument_count() > 0) call get_command_argument(1, nodes)
     if (nodes /= 'RR' .and. nodes /= 'L' .and. nodes /= 'E') &
