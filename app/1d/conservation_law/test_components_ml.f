@@ -75,6 +75,7 @@ program Test_Components_MLSDC
   integer :: n_time  (max_n_level) = -1 ! number of time steps in one slice
   integer :: n_sweep (max_n_level) = -1 ! number of SDC sweeps corrector
   integer :: n_stage_p (max_n_level) = -1 ! number of SI predictor stages
+  ! for tests if different settings on different levels make a difference
   integer :: imex_mode (max_n_level) = -1
   integer :: diffusion_method_p (max_n_level) = -1
   integer :: diffusion_i_max_p (max_n_level) = -1
