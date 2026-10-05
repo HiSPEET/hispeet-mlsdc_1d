@@ -338,9 +338,9 @@ contains
       if (this % final_assembly) then
         call SetArray(u, u_0, multi = .true.)
         do i = 0, n_sub
-          associate(w_i => this%w_0n(n_sub,i), u_i => u_(:,:,:,i))
+          associate(w_i => this%w_0n(n_sub,i), F_i => F_(:,:,:,i))
             if (w_i /= 0) then
-              call MergeArrays(ONE, u, dt*w_i, u_i, multi=.true.)
+              call MergeArrays(ONE, u, dt*w_i, F_i, multi=.true.)
             end if
           end associate
         end do
