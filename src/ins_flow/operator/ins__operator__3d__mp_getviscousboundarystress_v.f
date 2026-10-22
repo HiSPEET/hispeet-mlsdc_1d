@@ -154,7 +154,7 @@ contains
           mu_f = mu(:,:,po,e)
           nu_f = nu(:,:,po,e)
         end select
-        chi_f = c_mu * nu_f + c_nu * nu_f
+        chi_f = c_mu * mu_f + c_nu * nu_f
         nu_f  = d_nu * nu_f
 
         call GetViscousStressVector(f, e, m, po, n, chi_f, nu_f, grad_v, sb)
