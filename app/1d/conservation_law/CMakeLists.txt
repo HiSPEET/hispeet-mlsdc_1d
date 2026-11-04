@@ -19,6 +19,7 @@ add_library( HiConservationLaw_1D
              cl__problem__cns__1d__sm_diffusion.f
              cl__problem__cns__acoustic_wave__1d.f
              cl__problem__cns__contact_layer__1d.f
+             cl__problem__cns__front__1d.f
              cl__problem__cns__shock_tube__1d.f
              cl__problem__cns__shu_osher__1d.f
 

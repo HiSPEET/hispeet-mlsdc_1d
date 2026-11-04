@@ -14,6 +14,7 @@ program Conservation_Law_1L
   use CL__Problem__Burgers__Wave_Package__1D
   use CL__Problem__CNS__Acoustic_Wave__1D
   use CL__Problem__CNS__Contact_Layer__1D
+  use CL__Problem__CNS__Front__1D
   use CL__Problem__CNS__Shock_Tube__1D
   use CL__Problem__CNS__Shu_Osher__1D
 
@@ -53,6 +54,7 @@ program Conservation_Law_1L
   !   - 'burgers__moving_front'
   !   - 'cns__acoustic_wave'
   !   - 'cns__contact_layer'
+  !   - 'cns__front'
   !   - 'cns__shock_tube'
   !   - 'cns__shu_osher'
 
@@ -161,6 +163,9 @@ program Conservation_Law_1L
   case('cns__contact_layer')
     write(*,'(A)') 'Initializing CNS contact layer problem'
     allocate(CL_Problem_CNS_ContactLayer_1D :: cl_problem)
+  case('cns__front')
+    write(*,'(A)') 'Initializing CNS diffusing front problem'
+    allocate(CL_Problem_CNS_Front_1D :: cl_problem)
   case('cns__shock_tube')
     write(*,'(A)') 'Initializing CNS shock tube problem'
     allocate(CL_Problem_CNS_ShockTube_1D :: cl_problem)

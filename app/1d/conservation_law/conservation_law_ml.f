@@ -8,6 +8,7 @@ program Conservation_Law_ML
   use CL__Operator__1D
   use CL__Problem__1D
   use CL__Problem__CNS__Acoustic_Wave__1D
+  use CL__Problem__CNS__Front__1D
   use CL__Problem__CNS__Shu_Osher__1D
   use CL__Problem__CNS__Shock_Tube__1D
   use CL__Problem__Convection_Diffusion__Wave_Package__1D
@@ -44,6 +45,7 @@ program Conservation_Law_ML
   !   - 'convection_diffusion__wave_package'
   !   - 'burgers__wave_package'
   !   - 'burgers__moving_front'
+  !   - 'cns__front'
 
   real(RNP) :: t_start   = 0.00  ! start time
   real(RNP) :: t_end     = 0.01  ! end time
@@ -64,10 +66,12 @@ program Conservation_Law_ML
   character :: projection_method = 'I' ! I: interpolation, P: L2 projection
   integer   :: projection_smooth = 0   ! spatial projection smoothing mode
   logical   :: coarse_reset = .true.   ! initialize coarse iterate with Pu_f
+  integer :: fmg_coarse_reset = 2 ! 0: on, 1: off, 2: inherit coarse_reset
+  logical :: reset_during_fmg
 
   namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse       &
                               , n_fmg_cycle, projection_method           &
-                              , projection_smooth, coarse_reset
+                              , projection_smooth, coarse_reset, fmg_coarse_reset
 
   integer :: p_space (max_n_level) = -1 ! polynomial degree of elements space
   integer :: n_space (max_n_level) = -1 ! number of elements in space
@@ -160,6 +164,20 @@ program Conservation_Law_ML
     close(io)
   end if
 
+  ! Preserve historical behaviour unless the FMG reset is explicitly overridden.
+  select case(fmg_coarse_reset)
+  case(0)
+    reset_during_fmg = .true.
+  case(1)
+    reset_during_fmg = .false.
+  case(2)
+    reset_during_fmg = coarse_reset
+  case default
+    error stop 'fmg_coarse_reset must be 0 (on), 1 (off), or 2 (inherit)'
+  end select
+  write(*,'(A,L1,A,L1)') 'Coarse reset: main V-cycles=', coarse_reset, &
+                         ', FMG startup=', reset_during_fmg
+
   nt = nint((t_end-t_start) / dt_slab)
   if (nt_max >= 0) then
     nt = min(nt, nt_max)
@@ -209,6 +227,9 @@ program Conservation_Law_ML
   case('cns__acoustic_wave')
     write(*,'(A)') 'Initializing CNS acoustic wave problem'
     allocate(CL_Problem_CNS_AcousticWave_1D :: cl_problem)
+  case('cns__front')
+    write(*,'(A)') 'Initializing CNS diffusing front problem'
+    allocate(CL_Problem_CNS_Front_1D :: cl_problem)
   case('cns__shock_tube')
     write(*,'(A)') 'Initializing CNS shock tube problem'
     allocate(CL_Problem_CNS_ShockTube_1D :: cl_problem)
@@ -346,7 +367,7 @@ program Conservation_Law_ML
 
       ! FMG start
       call CL_MLSDC_FMG_1D( mlsdc, t, dt_slab, 1, n_fmg_cycle, n_coarse &
-                          , post_smooth, u_h, u_x, coarse_reset          )
+                          , post_smooth, u_h, u_x, reset_during_fmg      )
 
     end select
 
@@ -395,15 +416,16 @@ program Conservation_Law_ML
         write(io,'(A)') '# x, activity, u, u_ex, err'
         do e = 1, ne
         do p = 0, po
-          err = u_h(p,e,1,mt,nt) - u_x(p,e,1,mt,nt)
           if(l==1) then
-            write(io,'(1(ES17.9E3,1X),I10,1X,3(ES17.9E3,1X))') &
+            write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
                 mlsdc % level(l) % cl_operator % x(p,e), ref(e) &
-              , u_h(p,e,1,mt,nt), u_x(p,e,1,mt,nt), err
+              , u_h(p,e,:,mt,nt), u_x(p,e,:,mt,nt)              &
+              , u_h(p,e,:,mt,nt) - u_x(p,e,:,mt,nt)
           else
-            write(io,'(1(ES17.9E3,1X),I10,1X,3(ES17.9E3,1X))') &
+            write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
                 mlsdc % level(l) % cl_operator % x(p,e), act(e) &
-              , u_h(p,e,1,mt,nt), u_x(p,e,1,mt,nt), err
+              , u_h(p,e,:,mt,nt), u_x(p,e,:,mt,nt)              &
+              , u_h(p,e,:,mt,nt) - u_x(p,e,:,mt,nt)
           end if
         end do
         end do
