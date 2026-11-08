@@ -60,27 +60,22 @@ contains
 
     ! coarse to fine ...........................................................
 
-    associate(Iu_c => u % level(2) % val &
-             , u_c => u % level(1) % val &
-             , g_c => g % level(1) % val )
-
-      call mlsdc % level(1) % ApplyPredictor(dt, t, u % level(1) % val)
-      g_c = 0.0
-      call mlsdc % level(1) % ApplyCorrector(dt, t, g_c, u_c, n_s)
-      call mlsdc % level(1) % Interpolate_CF(u_c, Iu_c, complete=.true.)
-
-    end associate
-
-    do l = 2, l_top - 1
+    do l = 1, l_top - 1
       associate( Iu_c => u % level(l+1) % val &
                , u_c  => u % level(l  ) % val &
                , g_c  => g % level(l  ) % val )
 
-        call CL_MLSDC_V_Cycle_1D( mlsdc, t, dt, 1, 1, n_coarse, n_C &
-                                , u, u_x, post_smooth, fmgl=l        &
-                                , coarse_reset=reset_coarse          )
+        if (l == 1) then
+          call mlsdc % level(1) % ApplyPredictor(dt, t, u_c)
+          g_c = 0.0
+          call mlsdc % level(1) % ApplyCorrector(dt, t, g_c, u_c, n_s)
+        else
+          call CL_MLSDC_V_Cycle_1D( mlsdc, t, dt, 1, 1, n_coarse, n_C &
+                                  , u, u_x, post_smooth, fmgl=l        &
+                                  , coarse_reset=reset_coarse          )
+        end if
         ! interpolate to finer grid
-        call mlsdc % level(l) % Interpolate_CF(u_c, Iu_c, complete=.false.)
+        call mlsdc % level(l) % Interpolate_CF(u_c, Iu_c, complete=(l == 1))
 
         ne_c = ubound(u_c,2)
         nc   = ubound(u_c,3)

@@ -496,23 +496,12 @@ program Conservation_Law_ML
 
 
     if (.not. glob_rf) then
-      if (i == 1 .and. i < nt) then
-        do l = 2, n_level
-          mlsdc % level(l)   % cl_operator % activity   = -1
-          mlsdc % level(l-1) % cl_operator % refinement = -1
-        end do
-      end if
       if (i < nt) then
         call adapt % Check_Adaptivity( mlsdc, mlsdc_opt, refine    &
                                     , coarsen, N, decay            &
                                     , dt_slab, u_h , u_x           &
-                                    , err_est_switch, err_embedded )
-        ! The initial globally refined step already supplied all fine cells.
-        if (i == 1) then
-          do l = 1, n_level
-            mlsdc % level(l) % cl_operator % spawned = 0
-          end do
-        end if
+                                    , err_est_switch, err_embedded &
+                                    , initial_selection=(i == 1) )
       end if
     end if
     if (10 * (t - t_0) >= k * (t_end - t_start)) then

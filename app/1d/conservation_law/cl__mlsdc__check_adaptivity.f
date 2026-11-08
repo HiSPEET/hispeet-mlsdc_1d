@@ -42,7 +42,8 @@ contains
 
   subroutine Check_Adaptivity( this, mlsdc, mlsdc_opt, refine, coarsen &
                              , N, decay, dt_slab, u_h, u_x             &
-                             , error_est_switch, err_embedded          )
+                             , error_est_switch, err_embedded &
+                             , initial_selection )
     class(CheckAdaptivity),      intent(inout)  :: this
     type(CL_MLSDC_1D),          intent(inout)  :: mlsdc
     type(CL_MLSDC_Options_1D),  intent(inout)  :: mlsdc_opt
@@ -53,6 +54,8 @@ contains
     integer,   intent(in) :: N, decay
     integer,   intent(in) :: error_est_switch
       !! error estimator: 1 exact, 2 estimated, 4 Henderson
+
+    logical, optional, intent(in) :: initial_selection
 
     ! embedded error taken from the V cycle
     type(level_block), allocatable, intent(in) :: err_embedded(:)
@@ -68,11 +71,19 @@ contains
     integer   :: c, e, i, j, k, l
     integer   :: l_top, ne, po, pt, mt, nt, nc
     real(RNP), allocatable :: u_le_t(:,:), u_le_s(:)
-    integer,   allocatable :: switch(:)
 
     do l_top = 1, size(mlsdc % level)
       if (mlsdc % level(l_top) % is_top) exit
     end do
+
+    ! A fresh selection uses the refinement threshold without losing activity history.
+    if (present(initial_selection)) then
+      if (initial_selection) then
+        do l = 1, l_top - 1
+          mlsdc % level(l) % cl_operator % refinement = -1
+        end do
+      end if
+    end if
 
     !--------------------------------------------------------------------------
     ! initialize VL_inv for error estimator
@@ -120,7 +131,6 @@ contains
         pt = mlsdc % level(l) % p_time
         nt = ubound(u_h%level(l)%val, 5)
 
-        allocate(switch(ne), source = 0)
 
         ! for now:
         ! appoint 1 sensor variable for error estimation
@@ -207,7 +217,6 @@ contains
           if (err_2 >= refine) then
             if (refinement(i) < 1) then
               refinement(i)   = 1
-              switch(i)       = 1
             end if
           end if
 
@@ -250,21 +259,19 @@ contains
           refinement(ne) = refine_value(ne, ne-1, ne, refinement)
         end if
 
-        ! set activity and spawned on fine level
+        ! Mark real births before replacing the previous fine-element activity.
         do i = 1, ne
           if (mlsdc_opt % n_space(l+1) == mlsdc_opt % n_space(l)) then
+            spawned(i) = merge(1, 0, refinement(i) > 0 .and. activity(i) < 1)
             activity(i) = refinement(i)
-            spawned (i) = switch(i)
           else
+            spawned(2*i  ) = merge(1, 0, refinement(i) > 0 .and. activity(2*i  ) < 1)
+            spawned(2*i-1) = merge(1, 0, refinement(i) > 0 .and. activity(2*i-1) < 1)
             activity(2*i  ) = refinement(i)
             activity(2*i-1) = refinement(i)
-            spawned (2*i  ) = switch(i)
-            spawned (2*i-1) = switch(i)
           end if
         end do
 
-        ! clean up
-        deallocate(switch)
 
       end associate
     end do
