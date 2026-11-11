@@ -1,3 +1,28 @@
+!------------------------------------------------------------------------------!
+! This file is part of HiSPEET: High-order Spectral Element Techniques         !
+!                                                                              !
+! Copyright (C) 2026 by the HiSPEET authors and the                            !
+! Chair of Fluid Mechanics, TU Dresden, 01062 Dresden, Germany                 !
+!                                                                              !
+! HiSPEET is free software: you can redistribute it and/or modify              !
+! it under the terms of the GNU General Public License as published by         !
+! the Free Software Foundation, either version 3 of the License, or            !
+! (at your option) any later version.                                          !
+!                                                                              !
+! HiSPEET is distributed in the hope that it will be useful,                   !
+! but WITHOUT ANY WARRANTY; without even the implied warranty of               !
+! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.                         !
+! See the GNU General Public License for more details.                         !
+!                                                                              !
+! You should have received a copy of the GNU General Public License            !
+! along with HiSPEET. If not, see <http://www.gnu.org/licenses/>.              !
+!------------------------------------------------------------------------------!
+
+!> summary:  1D Multilevel SDC method for Conservation Laws
+!> author:   Erik Pfister-Hoffmann, Matti Schulze
+!> date:     2024/02/22
+!===============================================================================
+
 program Conservation_Law_ML
   use Kind_Parameters
   use Constants
@@ -107,7 +132,7 @@ program Conservation_Law_ML
   ! auxiliary variables
   type(CL_MLSDC_Variable_1D) :: u_h, u_x
   real(RNP)                  :: t_0, t_1, t
-  real(RNP)                  :: err_2, err
+  real(RNP)                  :: err_2, err, err_composite
   real(RNP)                  :: err_max, t_run, t_run_0
   logical                    :: exists
   integer                    :: io, stat
@@ -515,6 +540,7 @@ program Conservation_Law_ML
 
   ! evaluation and output of results ...........................................
 
+  err_composite = 0
   do l = n_level, 1, -1
     associate( u_h => u_h       % level  (l) % val              &
              , u_x => u_x       % level  (l) % val              &
@@ -524,7 +550,8 @@ program Conservation_Law_ML
              , nt  => mlsdc_opt % n_time (l)                    &
              , Me  => mlsdc     % level  (l) % cl_operator % Me &
              , nc  => mlsdc     % level  (l) % cl_problem  % nc &
-             , act => mlsdc     % level  (l) % cl_operator % activity)
+             , act => mlsdc     % level  (l) % cl_operator % activity &
+             , ref => mlsdc     % level  (l) % cl_operator % refinement)
 
       ! set an exact solution finest level and last step
       if (cl_problem % HasExactSolution()) then
@@ -539,6 +566,8 @@ program Conservation_Law_ML
         if(act(k)>0) then
           err   = u_h(i, k, 1, mt, nt) - u_x(i, k, 1, mt, nt)
           err_2 = err_2 + Me(i) * err**2
+          if (l == n_level .or. ref(k) <= 0) &
+            err_composite = err_composite + Me(i) * err**2
         end if
       end do
       end do
@@ -551,6 +580,9 @@ program Conservation_Law_ML
 
     end associate
   end do
+
+  if (cl_problem % HasExactSolution()) &
+    write(*,'(2X,A,ES22.14)') 'Composite density L2 error = ', sqrt(err_composite)
 
 contains
 
