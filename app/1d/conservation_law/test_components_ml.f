@@ -139,11 +139,12 @@ program Test_Components_MLSDC
                                   predictor_switch, corrector_switch,      &
                                   vcycle_switch, pf
 
-  ! Optional error-estimator study, configured entirely through the case file.
-  logical :: estimate_errors = .false.
-  integer :: N_fit = 4
-  integer :: estimator_element = 16
-  namelist/estimator_study_prm/ estimate_errors, N_fit, estimator_element
+  ! error-estimator study
+  logical :: estimate_errors   = .false. !< enable estimator test
+  integer :: n_fit             = 4       !< number of fitted temporal modes
+  integer :: estimator_element = 16      !< spatial element used for the test
+
+  namelist/estimator_study_prm/ estimate_errors, n_fit, estimator_element
 
   ! MLSDC
   type(CL_MLSDC_1D)          :: mlsdc
@@ -188,9 +189,9 @@ program Test_Components_MLSDC
     read(io, nml = discretization_prm)
     read(io, nml = time_integration_prm)
     read(io, nml = component_testing_prm)
-    ! The study group is optional, so existing component-test cases still work.
+    ! optional error-estimator study
     rewind(io)
-    read(io, nml = estimator_study_prm, iostat=stat)
+    read(io, nml = estimator_study_prm, iostat = stat)
     if (stat > 0) error stop 'invalid estimator_study_prm'
     close(io)
   end if
@@ -202,7 +203,7 @@ program Test_Components_MLSDC
     if (estimator_element < 1 .or. estimator_element > n_space(1)) then
       error stop 'estimator_element is outside the spatial mesh'
     end if
-    if (N_fit < 2 .or. N_fit > p_time(1)+1 .or. p_space(1) < 3) then
+    if (n_fit < 2 .or. n_fit > p_time(1) + 1 .or. p_space(1) < 3) then
       error stop 'estimator study requires 2 <= N_fit <= p_time+1 and p_space >= 3'
     end if
     if (n_sweep(1) < 1) error stop 'estimator study requires at least one sweep'
@@ -629,8 +630,13 @@ program Test_Components_MLSDC
         ! corrector
         g = 0. ! for tests this can also be commented out
         if (estimate_errors) then
-          call CorrectorEstimatorStudy(mlsdc % level(l), &
-              dt_slab, t_0, g, u_h, u_x, n_sweep(l))
+          call TestErrorEstimator( level   = mlsdc % level(l) &
+                                 , dt      = dt_slab          &
+                                 , t_0     = t_0              &
+                                 , g       = g                &
+                                 , u_h     = u_h              &
+                                 , u_x     = u_x              &
+                                 , n_sweep = n_sweep(l)       )
         else
           call mlsdc % level(l) % ApplyCorrector( &
               dt_slab, t_0, g, u_h, n_sweep(l))
@@ -796,75 +802,116 @@ program Test_Components_MLSDC
 contains
 
   !---------------------------------------------------------------------------
-  !> Log elementwise L2 errors after each sweep of the corrector test.
-  !> Temporal estimate = max(change since previous sweep, modal truncation).
+  !> Tests the error estimator after each SDC correction sweep
+  !>
+  !> The temporal estimate is the maximum of the change since the previous
+  !> sweep and the modified truncation error.
 
-  subroutine CorrectorEstimatorStudy(level, dt_slab, t_0, g, u, exact, sweeps)
-    class(CL_MLSDC_Level_1D), intent(inout) :: level
-    real(RNP), intent(in) :: dt_slab, t_0
-    real(RNP), contiguous, intent(in) :: g(0:,:,:,0:,:), exact(0:,:,:,0:,:)
-    real(RNP), contiguous, intent(inout) :: u(0:,:,:,0:,:)
-    integer, intent(in) :: sweeps
+  subroutine TestErrorEstimator(level, dt, t_0, g, u_h, u_x, n_sweep)
+    class(CL_MLSDC_Level_1D), intent(in) :: level !< space-time level
+    real(RNP),             intent(in)    :: dt  !< size of the time slice
+    real(RNP),             intent(in)    :: t_0 !< start time of the slice
+    real(RNP), contiguous, intent(in)    :: g(0:,:,:,0:,:)   !< FAS correction
+    real(RNP), contiguous, intent(inout) :: u_h(0:,:,:,0:,:) !< approximation
+    real(RNP), contiguous, intent(in)    :: u_x(0:,:,:,0:,:) !< exact solution
+    integer,               intent(in)    :: n_sweep !< number of sweeps
 
-    type(ErrorEstimator) :: estimator
+    type(ErrorEstimator)              :: estimator
     type(StandardElementOperators_1D) :: seop
-    real(RNP), allocatable :: vl_inv_s(:,:), vl_inv_t(:,:), previous(:)
-    real(RNP) :: err_exact, err_spatial, err_extrapolation, err_truncation
-    integer :: sweep, point, pt, ps, mt, nt, nc, element
 
-    ps = level % p_space
-    pt = level % p_time
-    mt = level % m_time
-    nt = size(u,5)
-    nc = size(u,3)
-    element = estimator_element
+    real(RNP), allocatable :: VL_inv_x(:,:), VL_inv_t(:,:)
+    real(RNP), allocatable :: u_old(:)
+    real(RNP) :: err_2, err_x, err_ext, err_trunc
+    integer   :: i, e, k
 
-    allocate(vl_inv_s(0:ps,0:ps), vl_inv_t(0:pt,0:pt), previous(0:ps))
-    previous = u(:,element,nc,mt,nt)
-    seop = StandardElementOperators_1D(ps, 'L')
-    call seop % Get_Inverse_Legendre_VDM(vl_inv_s)
-    seop = StandardElementOperators_1D(pt, level % cl_sdc % nodes)
-    call seop % Get_Inverse_Legendre_VDM(vl_inv_t)
+    associate( p_space => level % p_space          &
+             , p_time  => level % p_time           &
+             , m_time  => level % m_time           &
+             , n_time  => level % n_time           &
+             , nc      => level % cl_problem % nc  &
+             , cl_sdc  => level % cl_sdc            &
+             , Me      => level % cl_operator % Me &
+             , dx      => level % cl_operator % dx )
 
-    write(*,'(A,I0,A,I0,A,A,A,ES24.16)') &
-        'ESTIMATOR_CONFIG N_fit=', N_fit, ' element=', element, &
-        ' nodes=', trim(level % cl_sdc % nodes), ' dt=', dt_slab
+      ! initialization .........................................................
 
-    do sweep = 1, sweeps
-      call level % ApplyCorrector(dt_slab, t_0, g, u, 1)
+      e = estimator_element
 
-      err_exact = sum(level % cl_operator % Me * &
-          (u(:,element,nc,mt,nt) - exact(:,element,nc,mt,nt))**2)
-      err_exact = sqrt(err_exact)
+      allocate(VL_inv_x(0:p_space,0:p_space))
+      allocate(VL_inv_t(0:p_time ,0:p_time ))
+      allocate(u_old(0:p_space))
 
-      ! Spatial fit uses four modes, as in the original spatial study.
-      call estimator % Error_Est_1D(u(:,element,nc,mt,nt), &
-          4, 1, .true., .false., 'L', vl_inv_s)
-      err_spatial = sqrt(level % cl_operator % dx / 2) * estimator % err_est
+      u_old = u_h(:,e,nc,m_time,n_time)
 
-      err_extrapolation = sqrt(sum(level % cl_operator % Me * &
-          (u(:,element,nc,mt,nt) - previous)**2))
-      err_truncation = 0
-      do point = 0, ps
-        if (level % cl_sdc % nodes == 'RR') then
-          ! Radau-right has p_time+1 collocation points, excluding the initial value.
-          call estimator % Error_Est_1D(u(point,element,nc,1:mt,nt), &
-              N_fit, 1, .false., .true., 'RR', vl_inv_t)
-        else
-          call estimator % Error_Est_1D(u(point,element,nc,0:pt,nt), &
-              N_fit, 1, .false., .true., level % cl_sdc % nodes, vl_inv_t)
-        end if
-        err_truncation = err_truncation + &
-            level % cl_operator % Me(point) * estimator % err_est**2
+      seop = StandardElementOperators_1D(p_space, 'L')
+      call seop % Get_Inverse_Legendre_VDM(VL_inv_x)
+      seop = StandardElementOperators_1D(p_time, cl_sdc % nodes)
+      call seop % Get_Inverse_Legendre_VDM(VL_inv_t)
+
+      write(*,'(A,I0,A,I0,A,A,A,ES24.16)') &
+          'ESTIMATOR_CONFIG N_fit=', n_fit, ' element=', e, &
+          ' nodes=', trim(cl_sdc % nodes), ' dt=', dt
+
+      ! SDC sweeps .............................................................
+
+      do k = 1, n_sweep
+
+        call level % ApplyCorrector(dt, t_0, g, u_h, 1)
+
+        ! exact error
+        err_2 = sum(Me * ( u_h(:,e,nc,m_time,n_time) &
+                        - u_x(:,e,nc,m_time,n_time) )**2)
+        err_2 = sqrt(err_2)
+
+        ! spatial estimate, using four fitted modes
+        call estimator % Error_Est_1D( u        = u_h(:,e,nc,m_time,n_time) &
+                                     , N        = 4                         &
+                                     , decay    = 1                         &
+                                     , quad     = .true.                    &
+                                     , temporal = .false.                   &
+                                     , nodes    = 'L'                       &
+                                     , VL_inv   = VL_inv_x                  )
+        err_x = sqrt(dx / 2) * estimator % err_est
+
+        ! temporal extrapolation and modified truncation errors
+        err_ext = sqrt(sum(Me * (u_h(:,e,nc,m_time,n_time) - u_old)**2))
+        err_trunc = 0
+        do i = 0, p_space
+          if (cl_sdc % nodes == 'RR') then
+            ! Radau-right excludes the initial value from the modal fit.
+            call estimator % Error_Est_1D &
+                ( u        = u_h(i,e,nc,1:m_time,n_time) &
+                , N        = n_fit                       &
+                , decay    = 1                           &
+                , quad     = .false.                     &
+                , temporal = .true.                      &
+                , nodes    = 'RR'                        &
+                , VL_inv   = VL_inv_t                    )
+          else
+            call estimator % Error_Est_1D &
+                ( u        = u_h(i,e,nc,0:p_time,n_time) &
+                , N        = n_fit                       &
+                , decay    = 1                           &
+                , quad     = .false.                     &
+                , temporal = .true.                      &
+                , nodes    = cl_sdc % nodes              &
+                , VL_inv   = VL_inv_t                    )
+          end if
+          err_trunc = err_trunc + Me(i) * estimator % err_est**2
+        end do
+        err_trunc = sqrt(err_trunc)
+
+        write(*,'(A,I0,4(A,ES24.16))') 'ESTIMATOR_RESULT sweep=', k, &
+            ' exact=', err_2, ' spatial=', err_x, &
+            ' extrapolation=', err_ext, ' truncation=', err_trunc
+
+        u_old = u_h(:,e,nc,m_time,n_time)
+
       end do
-      err_truncation = sqrt(err_truncation)
 
-      write(*,'(A,I0,4(A,ES24.16))') 'ESTIMATOR_RESULT sweep=', sweep, &
-          ' exact=', err_exact, ' spatial=', err_spatial, &
-          ' extrapolation=', err_extrapolation, ' truncation=', err_truncation
-      previous = u(:,element,nc,mt,nt)
-    end do
-  end subroutine CorrectorEstimatorStudy
+    end associate
+
+  end subroutine TestErrorEstimator
 
   !---------------------------------------------------------------------------
   !> Gets the exact solution of for a given mesh level
