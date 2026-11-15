@@ -13,6 +13,7 @@ module Error_Estimator
 
   implicit none
   private
+  public :: Error_1D ! Reuse the existing modal fit in the 3D estimator.
 
   type, public :: ErrorEstimator
     real(RNP) :: err_est
@@ -28,13 +29,16 @@ contains
   !-----------------------------------------------------------------------------
   !> Error estimator 1D
 
-  subroutine Error_Est_1D(this, u, N, decay, quad, temporal, nodes, VL_inv)
+  subroutine Error_Est_1D(this, u, N, decay, quad, temporal, nodes, VL_inv, &
+                          fit_amplitudes)
     class(ErrorEstimator), intent(inout) :: this
     real(RNP),       intent(in) :: u(:)
     integer,         intent(in) :: N, decay
     logical,         intent(in) :: quad, temporal
     character(len=*), intent(in) :: nodes
     real(RNP),       intent(in) :: VL_inv(:,:)
+    ! Optional exponential amplitude fit; weighted squares remain the default.
+    logical, optional, intent(in) :: fit_amplitudes
 
     integer :: px
 
@@ -42,7 +46,7 @@ contains
 
     ! Legendre coefficients u_le = VL_inv * u
       this % err_est = Error_1D( matmul(VL_inv, u), px, decay &
-                               , N, quad, temporal, nodes  )
+                               , N, quad, temporal, nodes, fit_amplitudes )
 
   end subroutine Error_Est_1D
 
@@ -102,12 +106,15 @@ contains
   !> Compute 1D error estimate
 
   function Error_1D( &
-      u_le, px, decay, N, quad, temporal, nodes) result(err_est)
+      u_le, px, decay, N, quad, temporal, nodes, fit_amplitudes) result(err_est)
     real(RNP),        intent(in) :: u_le(:)
     integer,          intent(in) :: px, decay, N
     logical,          intent(in) :: quad
     logical,          intent(in) :: temporal
     character(len=*), intent(in) :: nodes
+
+    ! Applies only to exponential decay (decay=1); absent means weighted squares.
+    logical, optional, intent(in) :: fit_amplitudes
 
     real(RNP), allocatable :: u_le_filt(:)
     integer,   allocatable :: indices(:)
@@ -117,9 +124,19 @@ contains
     real(RNP) :: x(N), y(N)
     real(RNP) :: err_est
     integer   :: i, p_fit
+    logical   :: amplitude_fit
+    real(RNP) :: a
 
     !---------------------------------------------------------------------------
     ! filter
+
+    ! The filter below requires at least two coefficients.
+    err_est = 0
+    if (size(u_le) == 0) return
+    if (size(u_le) == 1) then
+      err_est = sqrt(2.0_RNP) * abs(u_le(1))
+      return
+    end if
 
     allocate(mask(size(u_le)))
 
@@ -138,17 +155,19 @@ contains
     u_le_filt = pack(abs(u_le), mask)
     indices = pack([(i, i = 0, size(u_le) - 1)], mask)
 
-    ! If filtered array too small:
-    ! use Henderson / Willyard estimation and return
-    if (size(u_le_filt) < N) then
-      ! TODO: Handle an empty filtered array before accessing its last entry.
-      err_est = sqrt( 2 * u_le_filt(size(u_le_filt))**2 &
-                    / (2 * indices(size(indices)) + 1)   )
-      return
-    end if
+    ! Preserve the existing Henderson / Willyard fallback for unusable fits.
+    if (size(u_le_filt) == 0) return
+    err_est = sqrt( 2 * u_le_filt(size(u_le_filt))**2 &
+                  / (2 * indices(size(indices)) + 1)   )
+    if (size(u_le_filt) < N .or. N < 2) return
+    ! Do not take logarithms of zero coefficients.
+    if (any(u_le_filt(size(u_le_filt)-N+1:size(u_le_filt)) == 0)) return
 
     !---------------------------------------------------------------------------
     ! least-squares fit
+
+    amplitude_fit = .false.
+    if (present(fit_amplitudes)) amplitude_fit = fit_amplitudes .and. decay == 1
 
     select case(decay)
     ! exponential
@@ -156,12 +175,20 @@ contains
       x = real(indices(size(indices)-N+1:size(indices)))
     ! algebraic
     case(2)
+      ! Mode zero is outside the domain of the algebraic fit.
+      if (any(indices(size(indices)-N+1:size(indices)) == 0)) return
       x = log(real(indices(size(indices)-N+1:size(indices))))
+    case default
+      return
     end select
 
-    ! 2û²/(2i+1) ≈ c * exp(-σ * i)
-    y = log(2 * u_le_filt(size(u_le_filt)-N+1:size(u_le_filt))**2 &
-      / (2 * real(indices(size(indices)-N+1:size(indices))) + 1)   )
+    if (amplitude_fit) then
+      y = log(u_le_filt(size(u_le_filt)-N+1:size(u_le_filt)))
+    else
+      ! 2û²/(2i+1) ≈ c * exp(-σ * i)
+      y = log(2 * u_le_filt(size(u_le_filt)-N+1:size(u_le_filt))**2 &
+        / (2 * real(indices(size(indices)-N+1:size(indices))) + 1)   )
+    end if
 
     sum_x  = sum(x)
     sum_y  = sum(y)
@@ -170,14 +197,19 @@ contains
 
     ! y = mx + n
     ! Fit for m=-σ and n=ln(c) and transform back
+    if (N*sum_xx - sum_x**2 == 0) return
     sigma = (N*sum_xy - sum_x*sum_y) / (N*sum_xx - sum_x**2)
     c     = exp((sum_y - sigma * sum_x) / N)
     sigma = abs(sigma)
-    if (ieee_is_nan(sigma) .or. ieee_is_nan(c)) then
+    if (.not. ieee_is_finite(sigma) .or. .not. ieee_is_finite(c)) then
       err_est = sqrt( 2 * u_le_filt(size(u_le_filt))**2 &
                     / (2 * indices(size(indices)) + 1)   )
       return
     end if
+
+    ! These fitted tails are undefined or divergent; use the existing fallback.
+    if (sigma == 0) return
+    if (decay == 2 .and. sigma <= 1) return
 
     !---------------------------------------------------------------------------
     ! final calculation
@@ -202,7 +234,15 @@ contains
     select case(decay)
     ! exponential
     case(1)
-      if (temporal) then
+      if (amplitude_fit) then
+        a = real(px + 1, RNP)
+        if (temporal) a = real(p_fit, RNP)
+        ! Integral_a^infinity 2*c^2*exp(-2*sigma*s)/(2*s+1) ds.
+        ! exp(x)*E1(x) avoids separately forming exp(sigma).
+        err_est = 0
+        if (c > 0) err_est = exp(2*log(c) - 2*sigma*a) &
+                          * Scaled_E1(sigma*(2*a + 1))
+      else if (temporal) then
         err_est = c/sigma * exp(-sigma*p_fit)
       else
         err_est = c/sigma * exp(-sigma*(px + 1))
@@ -224,5 +264,40 @@ contains
     err_est = sqrt(err_est)
 
   end function Error_1D
+
+  !-----------------------------------------------------------------------------
+  !> Scaled exponential integral exp(x)*E1(x), for x > 0.
+  !> Power series below one, continued fraction above; no upper tail cutoff.
+
+  pure function Scaled_E1(x) result(value)
+    real(RNP), intent(in) :: x
+    real(RNP) :: value, term, series, b, c, d, delta
+    integer :: k
+
+    if (x < 1) then
+      term = -x
+      series = term
+      do k = 2, 1000
+        term = -term*x/k
+        series = series + term/k
+        if (abs(term/k) <= epsilon(x)*max(1.0_RNP, abs(series))) exit
+      end do
+      value = exp(x)*(-0.5772156649015328606_RNP - log(x) - series)
+    else
+      b = x + 1
+      c = 1 / tiny(x)
+      d = 1 / b
+      value = d
+      do k = 1, 1000
+        b = b + 2
+        d = 1 / (b - real(k,RNP)**2*d)
+        c = b - real(k,RNP)**2/c
+        delta = c*d
+        value = value*delta
+        if (abs(delta - 1) <= 4*epsilon(x)) exit
+      end do
+    end if
+
+  end function Scaled_E1
 
 end module Error_Estimator
