@@ -144,7 +144,10 @@ program Test_Components_MLSDC
   integer :: n_fit             = 4       !< number of fitted temporal modes
   integer :: estimator_element = 16      !< spatial element used for the test
 
-  namelist/estimator_study_prm/ estimate_errors, n_fit, estimator_element
+  logical :: fit_amplitudes = .false. !< exponential fit; default: weighted squares
+
+  namelist/estimator_study_prm/ estimate_errors, n_fit, estimator_element, &
+                               fit_amplitudes
 
   ! MLSDC
   type(CL_MLSDC_1D)          :: mlsdc
@@ -848,9 +851,10 @@ contains
       seop = StandardElementOperators_1D(p_time, cl_sdc % nodes)
       call seop % Get_Inverse_Legendre_VDM(VL_inv_t)
 
-      write(*,'(A,I0,A,I0,A,A,A,ES24.16)') &
+      write(*,'(A,I0,A,I0,A,A,A,ES24.16,A,L1)') &
           'ESTIMATOR_CONFIG N_fit=', n_fit, ' element=', e, &
-          ' nodes=', trim(cl_sdc % nodes), ' dt=', dt
+          ' nodes=', trim(cl_sdc % nodes), ' dt=', dt, &
+          ' fit_amplitudes=', fit_amplitudes
 
       ! SDC sweeps .............................................................
 
@@ -870,7 +874,8 @@ contains
                                      , quad     = .true.                    &
                                      , temporal = .false.                   &
                                      , nodes    = 'L'                       &
-                                     , VL_inv   = VL_inv_x                  )
+                                     , VL_inv   = VL_inv_x                  &
+                                     , fit_amplitudes = fit_amplitudes      )
         err_x = sqrt(dx / 2) * estimator % err_est
 
         ! temporal extrapolation and modified truncation errors
@@ -886,7 +891,8 @@ contains
                 , quad     = .false.                     &
                 , temporal = .true.                      &
                 , nodes    = 'RR'                        &
-                , VL_inv   = VL_inv_t                    )
+                , VL_inv   = VL_inv_t                    &
+                , fit_amplitudes = fit_amplitudes        )
           else
             call estimator % Error_Est_1D &
                 ( u        = u_h(i,e,nc,0:p_time,n_time) &
@@ -895,7 +901,8 @@ contains
                 , quad     = .false.                     &
                 , temporal = .true.                      &
                 , nodes    = cl_sdc % nodes              &
-                , VL_inv   = VL_inv_t                    )
+                , VL_inv   = VL_inv_t                    &
+                , fit_amplitudes = fit_amplitudes        )
           end if
           err_trunc = err_trunc + Me(i) * estimator % err_est**2
         end do
