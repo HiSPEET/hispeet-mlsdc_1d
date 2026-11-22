@@ -1,0 +1,70 @@
+&problem_prm
+  problem_name = 'cns__front'
+  t_start = 0
+  t_end = .16
+  nt_max = -1
+  adjust_dt = T
+/
+
+&discretization_prm
+  n_fmg_cycle = 1
+  projection_method = 'I'
+  projection_smooth = 0
+  coarse_reset = F
+  fmg_coarse_reset = 2
+  dt_slab = .004
+  n_level = 3
+  n_cycle = 10
+  n_coarse = 2
+  n_space = 32 64 128
+  p_space = 10 10 10
+  n_time = 1 1 1
+  p_time = 1 3 5
+/
+
+&time_integration_prm
+  opt_pre_isd1%n_stage = 2
+  opt_pre_isd1%diffusion_update = F
+  opt_sdc_isd1%diffusion_start = 2
+  opt_sdc_isd1%n_stage = 2
+  opt_sdc_isd1%diffusion_update_1 = F
+  opt_sdc_isd1%diffusion_update_2 = F
+  mg_start = 3
+  time_method = 2
+  sdc_method = 2
+  opt_pre_isd1%imex_mode = 1
+  opt_pre_isd1%diffusion_method = 4
+  opt_pre_isd1%diffusion_i_max = 100
+  opt_sdc_isd1%nodes = 'RR'
+  opt_sdc_isd1%diffusion_method = 4
+  opt_sdc_isd1%diffusion_i_max = 100
+/
+
+&adaptivity_prm
+  glob_rf = F
+  log_err = F
+  prnt_dat = T
+  post_smooth = T
+  pre_sweep = 1
+  refine = 1e-13
+  coarsen = 1e-20
+  N = 4
+  decay = 1
+  err_est_switch = 2
+/
+
+&cns_front_prm
+  opt%gamma = 1.4
+  opt%xb1 = -5
+  opt%xb2 = 5
+  opt%n_krylov = 20
+  opt%precon = 2
+  opt%eta = 0.4
+  opt%r_gas = 287.28
+  opt%prandtl = 0.75
+  opt%v_0 = 0.1
+  opt%p_0 = 1000
+  opt%T_0 = 15
+  opt%dT = 5
+  opt%delta = 0.8
+/
