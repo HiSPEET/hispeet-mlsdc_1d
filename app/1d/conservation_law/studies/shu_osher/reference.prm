@@ -1,0 +1,41 @@
+&problem_prm
+  problem_name = 'cns__shu_osher'
+  t_end = 1.8
+/
+
+&discretization_prm
+  dt_slab = 0.0005
+  n_level = 1
+  n_cycle = 1
+  n_coarse = 4
+  n_space = 400
+  p_space = 11
+  n_time = 1
+  p_time = 8
+  n_stage_p = 2
+/
+
+&time_integration_prm
+  opt_pre_isd1%imex_mode = 1
+  opt_pre_isd1%diffusion_method = 4
+  opt_pre_isd1%diffusion_i_max = 5
+  opt_sdc_isd1%CL_SDC_Options_1D%diffusion_start = 1
+  opt_sdc_isd1%CL_SDC_Options_1D%diffusion_method = 4
+  opt_sdc_isd1%diffusion_update_1 = T
+  opt_sdc_isd1%diffusion_update_2 = T
+  opt_sdc_isd1%CL_SDC_Options_1D%diffusion_i_max = 5
+/
+
+&adaptivity_prm
+  prnt_dat = T
+  post_smooth = F
+/
+
+&cns_shu_osher_prm
+  opt%eta = 0
+  opt%n_krylov = 1000
+  opt%dc_diffusivity = 1
+  opt%dc_sensor_delta = 4
+  opt%dc_scaling_coeff = 0.4
+  opt%regularization = 1
+/
