@@ -7,6 +7,9 @@ solution on `[-1, 1]` with viscosity `0.01`.
 |---|---|---|---|---|
 | `adaptive_mlsdc.prm` | 40 / 80 / 160 | 12 / 12 / 12 | 2 / 4 / 6 | 0.03223148 |
 
+The method uses SI(1) predictors (`n_stage_p = 1 1 1`) and SI(2)
+SDC correctors.
+
 The adaptive case uses FMG startup, two V-cycles, two coarse sweeps, no
 post-smoothing, and refine/coarsen thresholds of `5e-8` / `5e-10`.
 The adaptive MLSDC controls are explicit in the parameter file.

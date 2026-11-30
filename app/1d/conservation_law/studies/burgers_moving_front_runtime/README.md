@@ -12,8 +12,9 @@ Each of the 32 inputs is a complete parameter file.
 | `mlsdc_2level_adaptive` | 80 / 160 | 12 / 12 | 5 / 7 | Three V-cycles / cascade |
 | `mlsdc_3level_adaptive` | 40 / 80 / 160 | 12 / 12 / 12 | 3 / 5 / 7 | Two V-cycles / FMG2 |
 
-The SDC/MLSDC methods use Radau-right nodes and SI(1), with no final
-post-sweep. MLSDC uses two coarse sweeps, interpolation, no projection
+The SDC/MLSDC methods use Radau-right nodes, SI(1) predictors, and SI(2)
+correctors, with no final post-sweep. Predictor stages are set per level by
+`n_stage_p`. MLSDC uses two coarse sweeps, interpolation, no projection
 smoothing, and coarse resetting. Adaptive MLSDC controls remain explicit.
 Convection quadrature has degree 18 for all methods. All diffusion solves
 use Schwarz-preconditioned CG, at most 100 iterations, residual reduction

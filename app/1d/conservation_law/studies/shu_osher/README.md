@@ -11,6 +11,9 @@ Unspecified options use the solver defaults.
 | `adaptive_mlsdc.prm` | 100 / 200 / 400 | 8 / 8 / 8 | 3 / 5 / 7 | 0.001 |
 | `reference.prm` | 400 | 11 | 8 | 0.0005 |
 
+All five cases use SI(2) predictors and SDC correctors. Predictor stages
+are explicit in `n_stage_p`; omitted corrector stage counts default to two.
+
 The adaptive case uses FMG startup, one V-cycle, two coarse sweeps, and
 refine/coarsen thresholds of `5e-5` / `5e-7`. The single-level cases use four
 SDC sweeps. The reference is a numerical solution.
