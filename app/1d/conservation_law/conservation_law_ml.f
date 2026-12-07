@@ -396,14 +396,14 @@ program Conservation_Law_ML
 
       ! FMG start
       call CL_MLSDC_FMG_1D( mlsdc, t, dt_slab, 1, n_fmg_cycle, n_coarse &
-                          , post_smooth, u_h, u_x, reset_during_fmg      )
+                          , post_smooth, u_h, u_x, reset_during_fmg     )
 
     end select
 
     call CL_MLSDC_V_Cycle_1D( mlsdc, t, dt_slab, pre_sweep, 1, n_coarse &
-                            , n_cycle, u_h, u_x, post_smooth             &
-                            , err_embedded=err_embedded                   &
-                            , coarse_reset=coarse_reset                  )
+                            , n_cycle, u_h, u_x, post_smooth            &
+                            , err_embedded=err_embedded                 &
+                            , coarse_reset=coarse_reset                 )
 
     ! spread initial condition to the remaining collocation nodes
     if (i < nt) then
@@ -434,34 +434,34 @@ program Conservation_Law_ML
         filename = trim(case_name) // '_lvl' // trim(l_str) // '_t' &
                  // trim(t_str) // '.dat'
         open(newunit=io, file=trim(filename))
-        associate( u_h => u_h       % level  (l) % val                     &
-                 , u_x => u_x       % level  (l) % val                     &
-                 , ne  => mlsdc_opt % n_space(l)                           &
-                 , po  => mlsdc_opt % p_space(l)                           &
-                 , mt  => mlsdc     % level  (l) % m_time                  &
-                 , nt  => mlsdc_opt % n_time (l)                           &
-                 , act => mlsdc % level(l) % cl_operator % activity       &
-                 , ref => mlsdc % level(l) % cl_operator % refinement     )
-        if (cl_problem % HasExactSolution()) then
-          write(io,'(A)') '# x, activity, u, u_ex, err'
-        else
-          write(io,'(A)') '# x, activity, u'
-        end if
-        do e = 1, ne
-        do p = 0, po
+        associate( u_h => u_h       % level  (l) % val                &
+                 , u_x => u_x       % level  (l) % val                &
+                 , ne  => mlsdc_opt % n_space(l)                      &
+                 , po  => mlsdc_opt % p_space(l)                      &
+                 , mt  => mlsdc     % level  (l) % m_time             &
+                 , nt  => mlsdc_opt % n_time (l)                      &
+                 , act => mlsdc % level(l) % cl_operator % activity   &
+                 , ref => mlsdc % level(l) % cl_operator % refinement )
           if (cl_problem % HasExactSolution()) then
-            write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
-                mlsdc % level(l) % cl_operator % x(p,e)        &
-              , merge(ref(e), act(e), l == 1)                 &
-              , u_h(p,e,:,mt,nt), u_x(p,e,:,mt,nt)              &
-              , u_h(p,e,:,mt,nt) - u_x(p,e,:,mt,nt)
+            write(io,'(A)') '# x, activity, u, u_ex, err'
           else
-            write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
-                mlsdc % level(l) % cl_operator % x(p,e)        &
-              , merge(ref(e), act(e), l == 1), u_h(p,e,:,mt,nt)
+            write(io,'(A)') '# x, activity, u'
           end if
-        end do
-        end do
+          do e = 1, ne
+          do p = 0, po
+            if (cl_problem % HasExactSolution()) then
+              write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
+                  mlsdc % level(l) % cl_operator % x(p,e)         &
+                , merge(ref(e), act(e), l == 1)                   &
+                , u_h(p,e,:,mt,nt), u_x(p,e,:,mt,nt)              &
+                , u_h(p,e,:,mt,nt) - u_x(p,e,:,mt,nt)
+            else
+              write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
+                  mlsdc % level(l) % cl_operator % x(p,e)         &
+                , merge(ref(e), act(e), l == 1), u_h(p,e,:,mt,nt)
+            end if
+          end do
+          end do
         end associate
         close(io)
       end do

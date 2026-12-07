@@ -36,8 +36,6 @@ module Error_Estimator
 
   type, public :: ErrorEstimator
     real(RNP) :: err_est
-    real(RNP) :: trunc_x, trunc_y
-    real(RNP) :: quad_x, quad_y
 
   contains
     procedure :: Error_Est_1D
@@ -72,58 +70,6 @@ contains
                                , N, quad, temporal, nodes, fit_amplitudes )
 
   end subroutine Error_Est_1D
-
-  !-----------------------------------------------------------------------------
-  !> Compute truncation error
-
-  function Calculate_truncation_error( &
-      px, py, N, decay, u_le, nodes) result(trunc)
-    integer,          intent(in) :: px, py
-    integer,          intent(in) :: N
-    integer,          intent(in) :: decay
-    real(RNP),        intent(in) :: u_le(0:px,0:py)
-    character(len=*), intent(in) :: nodes
-
-    real(RNP), allocatable :: int_x(:), int_y(:)
-    real(RNP) :: trunc(2), errest
-    integer   :: i
-
-    ! line-by-line integration
-
-    ! Set of 1D Spectra in x direction (line-by-line)
-    allocate(int_x(0:py))
-    errest = 0
-    do i = 0, py
-      errest = Error_1D( &
-          abs(u_le(:,i)), px, decay, N, .false., .false., nodes)
-      int_x(i) = errest**2
-      errest = 0
-    end do
-
-    ! Set of 1D Spectra in y direction (line-by-line)
-    allocate(int_y(0:px))
-    errest = 0
-    do i = 0, px
-      errest = Error_1D( &
-          abs(u_le(i,:)), py, decay, N, .false., .true., nodes)
-      int_y(i) = errest**2
-      errest = 0
-    end do
-
-    ! sum with weights
-    ! x-direction (space)
-    trunc(1) = 0
-    do i = 0, py
-      trunc(1) = trunc(1) + int_x(i) * 2 / (2*i + 1)
-    end do
-
-    ! y-direction (time)
-    trunc(2) = 0
-    do i = 0, px
-      trunc(2) = trunc(2) + int_y(i) * 2 / (2*i + 1)
-    end do
-
-  end function Calculate_truncation_error
 
   !-----------------------------------------------------------------------------
   !> Estimates the L2 error from Legendre coefficients
