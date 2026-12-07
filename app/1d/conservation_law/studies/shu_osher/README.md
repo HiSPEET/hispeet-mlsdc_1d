@@ -8,3 +8,4 @@ Run from this study's build directory:
 ./run.sh
 python3 plot.py
 ```
+Disable output for timing runs.

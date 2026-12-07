@@ -9,8 +9,12 @@
 &discretization_prm
   dt_slab = 0.001
   n_level = 3
+  ! Main V-cycles; fine-grid corrector iterations = n_cycle * pre_sweep.
+  ! post_smooth=T adds one final sweep: n_cycle+1 for pre_sweep=1 (manuscript superscript).
   n_cycle = 1
+  ! Coarsest-level corrector sweeps per V-cycle.
   n_coarse = 2
+  ! FMG startup cycles per added level, separate from the main n_cycle.
   n_fmg_cycle = 1
   projection_method = 'I'
   projection_smooth = 0
@@ -18,6 +22,7 @@
   n_space = 100 200 400
   p_space = 8 8 8
   n_time = 1 1 1
+  ! Historical time degree (po_t); M = p_time + 1 collocation nodes per level.
   p_time = 3 5 7
   n_stage_p = 2 2 2
 /

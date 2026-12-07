@@ -9,11 +9,14 @@
 &discretization_prm
   dt_slab = 0.03223148
   n_level = 1
+  ! Single-level SDC: total corrector iterations = n_cycle * n_coarse.
   n_cycle = 1
+  ! Corrector sweeps per cycle; post_smooth adds no sweep for a single level.
   n_coarse = 5
   n_space = 160
   p_space = 12
   n_time = 1
+  ! Historical time degree (po_t); M = p_time + 1 collocation nodes per level.
   p_time = 6
   n_stage_p = 1
 /

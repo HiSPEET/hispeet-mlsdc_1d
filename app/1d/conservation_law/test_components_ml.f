@@ -807,8 +807,8 @@ contains
   !---------------------------------------------------------------------------
   !> Tests the error estimator after each SDC correction sweep
   !>
-  !> The temporal estimate is the maximum of the change since the previous
-  !> sweep and the modified truncation error.
+  !> The temporal estimate is the maximum of the iteration error (change since
+  !> the previous sweep) and the modified truncation error.
 
   subroutine TestErrorEstimator(level, dt, t_0, g, u_h, u_x, n_sweep)
     class(CL_MLSDC_Level_1D), intent(in) :: level !< space-time level
@@ -824,7 +824,7 @@ contains
 
     real(RNP), allocatable :: VL_inv_x(:,:), VL_inv_t(:,:)
     real(RNP), allocatable :: u_old(:)
-    real(RNP) :: err_2, err_x, err_ext, err_trunc
+    real(RNP) :: err_2, err_x, err_iter, err_trunc
     integer   :: i, e, k
 
     associate( p_space => level % p_space          &
@@ -878,8 +878,8 @@ contains
                                      , fit_amplitudes = fit_amplitudes      )
         err_x = sqrt(dx / 2) * estimator % err_est
 
-        ! temporal extrapolation and modified truncation errors
-        err_ext = sqrt(sum(Me * (u_h(:,e,nc,m_time,n_time) - u_old)**2))
+        ! iteration and modified truncation errors
+        err_iter = sqrt(sum(Me * (u_h(:,e,nc,m_time,n_time) - u_old)**2))
         err_trunc = 0
         do i = 0, p_space
           if (cl_sdc % nodes == 'RR') then
@@ -910,7 +910,7 @@ contains
 
         write(*,'(A,I0,4(A,ES24.16))') 'ESTIMATOR_RESULT sweep=', k, &
             ' exact=', err_2, ' spatial=', err_x, &
-            ' extrapolation=', err_ext, ' truncation=', err_trunc
+            ' iteration=', err_iter, ' truncation=', err_trunc
 
         u_old = u_h(:,e,nc,m_time,n_time)
 

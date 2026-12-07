@@ -41,14 +41,14 @@ def collect():
             for sweep, line in enumerate(results, 1):
                 result = fields(line)
                 errors = {key: float(result[key].replace("D", "E").replace("d", "e"))
-                          for key in ("exact", "spatial", "extrapolation", "truncation")}
+                          for key in ("exact", "spatial", "iteration", "truncation")}
                 if int(result["sweep"]) != sweep or not all(math.isfinite(e) and e >= 0 for e in errors.values()):
                     raise ValueError(f"Invalid estimator result: {directory}, sweep {sweep}")
                 rows.append(dict(group=group, case=prm.stem, p_space=int(values["p_space"]),
                                  p_time=int(values["p_time"]), dt=float(values["dt_slab"]), sweep=sweep,
                                  exact_error=errors["exact"], spatial_estimate=errors["spatial"],
-                                 iteration_error=errors["extrapolation"], truncation_error=errors["truncation"],
-                                 temporal_estimate=max(errors["extrapolation"], errors["truncation"])))
+                                 iteration_error=errors["iteration"], truncation_error=errors["truncation"],
+                                 temporal_estimate=max(errors["iteration"], errors["truncation"])))
     if not rows:
         raise ValueError("Run ./run.sh first.")
     with (ROOT / "results/errors.csv").open("w", newline="") as output:

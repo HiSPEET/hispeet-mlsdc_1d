@@ -8,13 +8,16 @@
   n_space = 32
   p_space = 4
   n_time = 1
+  ! Historical time degree (po_t); M = p_time + 1 collocation nodes per level.
   p_time = 5
+  ! Number of SDC corrector sweeps; errors are reported after each sweep.
   n_sweep = 12
   n_stage_p = 1
 /
 
 &time_integration_prm
-  mg_start = 3
+  ! Predictor start for single-level SDC.
+  mg_start = 1
   sdc_method = 2
   opt_sdc_isd1%nodes = 'L'
   opt_sdc_isd1%diffusion_method = 4
