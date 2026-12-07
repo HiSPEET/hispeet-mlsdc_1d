@@ -237,13 +237,18 @@ contains
 
         ! nt_f = 2 * nt_c
         do n = 1, nt_c
+          n1 = 2 * n - 1
+          n2 = 2 * n
 
           ! left boundary values (m = 0)
-          ! adopt right boundary value from preceding step
           do c = 1, nc
           do e = 1, ns_f
             if (eval_elem_f(e)) then
-              u_f(:,e,c,0,n) = u_f(:,e,c,mt_f,n-1)
+              if (n > 1) then
+                u_f(:,e,c,0,n1) = u_f(:,e,c,mt_f,n1-1)
+              else if (spawned(e) > 0) then
+                u_f(:,e,c,0,n1) = u_i(:,e,c,0,n)
+              end if
             end if
           end do
           end do
@@ -253,8 +258,6 @@ contains
             do c = 1, nc
             do e = 1, ns_f
               if (eval_elem_f(e)) then
-                n1 = 2 * n - 1
-                n2 = 2 * n
                 u_f(:,e,c,m,n1) = 0
                 u_f(:,e,c,m,n2) = 0
                 do l = 0, pt_c
@@ -267,6 +270,15 @@ contains
               end if
             end do
             end do
+          end do
+
+          ! initial value of the second refined time step
+          do c = 1, nc
+          do e = 1, ns_f
+            if (eval_elem_f(e)) then
+              u_f(:,e,c,0,n2) = u_f(:,e,c,mt_f,n1)
+            end if
+          end do
           end do
 
         end do
