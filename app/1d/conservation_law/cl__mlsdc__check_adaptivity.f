@@ -72,7 +72,7 @@ contains
     real(RNP), intent(in) :: refine, coarsen
     integer,   intent(in) :: N, decay
     integer,   intent(in) :: error_est_switch
-      !! error estimator: 1 exact, 2 estimated, 4 Henderson
+      !! error estimator: 1 exact, 2 estimated, 3 Henderson
 
     logical, optional, intent(in) :: initial_selection
 
@@ -108,7 +108,7 @@ contains
     ! initialize VL_inv for error estimator
 
     if (.not. initialized .and. (error_est_switch == 2 .or. &
-                                 error_est_switch == 4)) then
+                                 error_est_switch == 3)) then
       allocate(VL_inv(l_top-1,2)) ! (:,1) space, (:,2) time
       do l = 1, l_top - 1
         associate(nodes => mlsdc % level(l) % cl_sdc % nodes)
@@ -211,9 +211,9 @@ contains
             ! total error estimate
             err_2 = err_2_s + err_2_t
 
-          ! Henderson, switch 4
+          ! Henderson, switch 3
 
-          elseif (error_est_switch == 4) then
+          elseif (error_est_switch == 3) then
             allocate(u_le_s(0:po), source = ZERO)
             allocate(u_le_t(0:po,0:pt), source = ZERO)
             u_le_s(:) = matmul(VL_inv(l,1)%arr, uh(:,i,c,mt,nt))

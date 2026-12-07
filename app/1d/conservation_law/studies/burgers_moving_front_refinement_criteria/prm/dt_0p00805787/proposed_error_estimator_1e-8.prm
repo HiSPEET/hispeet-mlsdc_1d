@@ -57,7 +57,7 @@
   coarsen = 1e-10
   N = 4
   decay = 1
-  err_est_switch = 2 ! 1: exact error, 2: proposed estimator, 4: Henderson
+  err_est_switch = 2 ! 1: exact error, 2: proposed estimator, 3: Henderson
 /
 
 &burgers_moving_front_prm

@@ -88,5 +88,6 @@ file( COPY
           burgers
           convection_diffusion
           cns
+          studies
       DESTINATION
           ${CMAKE_CURRENT_BINARY_DIR} )

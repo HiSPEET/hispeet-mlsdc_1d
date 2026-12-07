@@ -20,6 +20,8 @@ module Error_Estimator__3D
 
   type, public :: ErrorEstimator_3D
     real(RNP)  :: err_est_s
+    real(RNP)  :: err_est_s_trunc
+    real(RNP)  :: err_est_s_quad
     real(RNP)  :: err_est_t
 
   contains 
@@ -59,6 +61,10 @@ contains
     
     ! Get 3D spatial quadrature error
     err_quad = Calculate_quadrature_error(u_le)
+
+    ! Retain both contributions for diagnostics and adaptation studies.
+    this % err_est_s_trunc = err_trunc
+    this % err_est_s_quad  = err_quad
 
     ! Calculate total spatial error estimate
     this % err_est_s = sqrt(err_trunc**2 + err_quad**2)

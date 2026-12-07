@@ -2,9 +2,9 @@
 set -euo pipefail
 
 dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-build=$dir/../../../../../build/app/1d/conservation_law
-ml_solver=${SOLVER_EXECUTABLE:-$build/conservation_law_ml}
-rk_solver=${SOLVER_1L_EXECUTABLE:-$build/conservation_law_1l}
+solver_dir=$dir/../..
+ml_solver=${SOLVER_EXECUTABLE:-$solver_dir/conservation_law_ml}
+rk_solver=${SOLVER_1L_EXECUTABLE:-$solver_dir/conservation_law_1l}
 repetitions=${REPETITIONS:-5}
 [[ $repetitions =~ ^[1-9][0-9]*$ ]] || { echo "REPETITIONS must be positive" >&2; exit 1; }
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1

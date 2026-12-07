@@ -2,7 +2,7 @@
 set -euo pipefail
 
 dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-solver=${SOLVER_EXECUTABLE:-${dir}/../../../../../build/app/1d/conservation_law/conservation_law_ml}
+solver=${SOLVER_EXECUTABLE:-${dir}/../../conservation_law_ml}
 [[ -x "$solver" ]] || { echo "Set SOLVER_EXECUTABLE to conservation_law_ml" >&2; exit 1; }
 solver=$(cd -- "$(dirname -- "$solver")" && pwd)/$(basename -- "$solver")
 export OMP_NUM_THREADS=1

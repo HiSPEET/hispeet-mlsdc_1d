@@ -159,7 +159,7 @@ program Conservation_Law_ML
   real(RNP) :: coarsen
   integer   :: N
   integer   :: decay
-  integer   :: err_est_switch
+  integer   :: err_est_switch ! 1 exact, 2 estimated, 3 Henderson
 
   namelist/adaptivity_prm/ glob_rf, log_err, prnt_dat, post_smooth &
                          , pre_sweep, refine, coarsen, N, decay, err_est_switch
