@@ -405,22 +405,6 @@ program Conservation_Law_ML
                             , err_embedded=err_embedded                 &
                             , coarse_reset=coarse_reset                 )
 
-    ! spread initial condition to the remaining collocation nodes
-    if (i < nt) then
-      do l = 1, n_level
-        associate( u_h => u_h   % level(l) % val    &
-                 , mt  => mlsdc % level(l) % m_time )
-
-          do m = 0, mt
-          do j = 1, n_time(l)
-            u_h(:,:,:,m ,j) = u_h(:,:,:,mt,n_time(l))
-          end do
-          end do
-
-        end associate
-      end do
-    end if
-
     ! update time
     t = t + dt_slab
 
@@ -537,6 +521,22 @@ program Conservation_Law_ML
                                     , initial_selection=(i == 1) )
       end if
     end if
+    ! spread initial condition to the remaining collocation nodes
+    if (i < nt) then
+      do l = 1, n_level
+        associate( u_h => u_h   % level(l) % val    &
+                 , mt  => mlsdc % level(l) % m_time )
+
+          do m = 0, mt
+          do j = 1, n_time(l)
+            u_h(:,:,:,m ,j) = u_h(:,:,:,mt,n_time(l))
+          end do
+          end do
+
+        end associate
+      end do
+    end if
+
     if (10 * (t - t_0) >= k * (t_end - t_start)) then
       write(*,'(2X,I3,"%")') 10 * k
       k = k + 1
