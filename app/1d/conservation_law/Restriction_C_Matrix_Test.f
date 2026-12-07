@@ -24,110 +24,93 @@
 !===============================================================================
 
 program Restriction_Test
+  use Kind_Parameters, only: RNP
   use HP__Refinement_Operator__1D
 
   implicit none
 
-    integer :: pt_c, pt_f, i, j
-    character(len=2) :: nodes
-    type(HP_RefinementOptions_1D)  :: iop_cf
-    type(HP_RefinementOperator_1D) :: iop_cf_o
-    real(8), allocatable           :: C_c(:,:), C_f(:,:)
-    real(8), allocatable           :: RC_f(:,:), C_cR(:,:)
+  integer :: pt_c, pt_f, i, j
+  character(len=2) :: nodes
+  type(HP_RefinementOptions_1D)  :: iop_cf
+  type(HP_RefinementOperator_1D) :: iop_cf_o
+  real(RNP), allocatable :: C_c(:,:), C_f(:,:)
+  real(RNP), allocatable :: RC_f(:,:), C_cR(:,:)
 
-    ! initialization .........................................................
+  ! initialization .............................................................
 
-    pt_c = 2 !M=3
-    pt_f = 3 !M=4
-    nodes = 'RR'
-    if (command_argument_count() > 0) call get_command_argument(1, nodes)
-    if (nodes /= 'RR' .and. nodes /= 'L' .and. nodes /= 'E') &
-        error stop 'Supported nodes: RR, L, E'
+  pt_c = 2 ! M = 3
+  pt_f = 3 ! M = 4
+  nodes = 'RR'
+  if (command_argument_count() > 0) call get_command_argument(1, nodes)
+  if (nodes /= 'RR' .and. nodes /= 'L' .and. nodes /= 'E') &
+      error stop 'Supported nodes: RR, L, E'
 
-    iop_cf = HP_RefinementOptions_1D( &
-               nodes = nodes,        &
-               po_c  = pt_c,          &
-               po_f  = pt_f,          &
-               mode  = 1              )
+  iop_cf = HP_RefinementOptions_1D( nodes = nodes &
+                                , po_c  = pt_c  &
+                                , po_f  = pt_f  &
+                                , mode  = 1     )
 
-    iop_cf_o = HP_RefinementOperator_1D( iop_cf )
+  iop_cf_o = HP_RefinementOperator_1D(iop_cf)
 
-    ! Initialization of C matrix as a lower triangular matrix with ones
-    allocate(C_c(0:pt_c, 0:pt_c))
-    C_c = 0.0
-    do i = 0, pt_c
-        do j = 0, i
-            C_c(i, j) = 1.0
-        end do
-    end do
-    allocate(C_f(0:pt_f, 0:pt_f))
-    C_f = 0.0
-    do i = 0, pt_f
-        do j = 0, i
-            C_f(i, j) = 1.0
-        end do
-    end do
+  ! initialize C as lower triangular matrices with ones
+  allocate(C_c(0:pt_c, 0:pt_c))
+  C_c = 0.0_RNP
+  do i = 0, pt_c
+  do j = 0, i
+    C_c(i,j) = 1.0_RNP
+  end do
+  end do
+  allocate(C_f(0:pt_f, 0:pt_f))
+  C_f = 0.0_RNP
+  do i = 0, pt_f
+  do j = 0, i
+    C_f(i,j) = 1.0_RNP
+  end do
+  end do
 
-    ! multiplication .........................................................
-    allocate(RC_f(0:pt_c, 0:pt_f))
-    allocate(C_cR(0:pt_c, 0:pt_f))
+  ! multiplication .............................................................
+  allocate(RC_f(0:pt_c, 0:pt_f))
+  allocate(C_cR(0:pt_c, 0:pt_f))
 
-!    RC_f = 0.0
-!    do k = 0, pt_f
-!      do j = 0, pt_c
-!        do i = 0, pt_f
-!          RC_f(j, k) = RC_f(j, k) + iop_cf_o % A(i, j, 1) * C_f(i, k)
-!        end do
-!      end do
-!    end do
-    RC_f = matmul(transpose(iop_cf_o % A(:,:,1)), C_f(:,:))
+  RC_f = matmul(transpose(iop_cf_o % A(:,:,1)), C_f(:,:))
+  C_cR = matmul(C_c(:,:), transpose(iop_cf_o % A(:,:,1)))
 
-!    C_cR = 0.0
-!    do k = 0, pt_f
-!      do j = 0, pt_c
-!        do i = 0, pt_c
-!          C_cR(j, k) = C_cR(j, k) + C_c(j, i) * iop_cf_o % A(k, i, 1)
-!       end do
-!      end do
-!    end do
-    C_cR = matmul(C_c(:,:), transpose(iop_cf_o % A(:,:,1)))
+  ! print the result matrices ..................................................
+  print *, 'Nodes: ', nodes
+  print *, 'C_l'
+  do i = 0, pt_c
+    print *, (C_c(i,j), j = 0, pt_c)
+  end do
 
-    ! print the result matrix ................................................
-    print*, 'Nodes: ', nodes
-    print*, "C_l"
-    do i = 0, pt_c
-        print*,( C_c(i,j), j = 0, pt_c)
-    end do
-    
-    print*, "R_l"
-    do j = 0, pt_c
-        print*, (iop_cf_o % A(i, j, 1), i = 0, pt_f)
-    end do
+  print *, 'R_l'
+  do j = 0, pt_c
+    print *, (iop_cf_o % A(i,j,1), i = 0, pt_f)
+  end do
 
-    print *, "Result of C_l * R_l:"
-    do i = 0, pt_c
-        print *, (C_cR(i, j), j = 0, pt_f)
-    end do
+  print *, 'Result of C_l * R_l:'
+  do i = 0, pt_c
+    print *, (C_cR(i,j), j = 0, pt_f)
+  end do
 
-    print*, " ----------------------------------------------------------------- "
+  print *, ' ----------------------------------------------------------------- '
 
-    print*, "R_l"
-    do j = 0, pt_c
-        print*, (iop_cf_o % A(i, j, 1), i = 0, pt_f)
-    end do
+  print *, 'R_l'
+  do j = 0, pt_c
+    print *, (iop_cf_o % A(i,j,1), i = 0, pt_f)
+  end do
 
-    print*, "C_{l+1}"
-    do i = 0, pt_f
-        print*,( C_f(i,j), j = 0, pt_f)
-    end do
+  print *, 'C_{l+1}'
+  do i = 0, pt_f
+    print *, (C_f(i,j), j = 0, pt_f)
+  end do
 
-    print *, "Result of R_l * C_{l+1}:"
-    do i = 0, pt_c
-        print *, (RC_f(i, j), j = 0, pt_f)
-    end do
+  print *, 'Result of R_l * C_{l+1}:'
+  do i = 0, pt_c
+    print *, (RC_f(i,j), j = 0, pt_f)
+  end do
 
-    print *, 'Max absolute difference:', maxval(abs(C_cR - RC_f))
-    if (maxval(abs(C_cR - RC_f)) < 1.0d-12) &
-        error stop 'Expected noncommuting restriction and accumulation'
+  print *, 'Max absolute difference:', maxval(abs(C_cR - RC_f))
+  if (maxval(abs(C_cR - RC_f)) < 1.0e-12_RNP) &
+      error stop 'Expected noncommuting restriction and accumulation'
 
 end program Restriction_Test
