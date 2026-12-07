@@ -267,6 +267,10 @@ program Conservation_Law_ML
 
   call cl_problem % SetProblem(case_name)
 
+  if (.not. cl_problem % HasExactSolution()) then
+    write(*,'(A)') 'Warning: no exact solution available. Exact solution and exact error output are omitted.'
+  end if
+
   ! predictor options (ISD1, so far)
   select case(time_method)
   case(1)
@@ -438,19 +442,23 @@ program Conservation_Law_ML
                  , nt  => mlsdc_opt % n_time (l)                           &
                  , act => mlsdc % level(l) % cl_operator % activity       &
                  , ref => mlsdc % level(l) % cl_operator % refinement     )
-        write(io,'(A)') '# x, activity, u, u_ex, err'
+        if (cl_problem % HasExactSolution()) then
+          write(io,'(A)') '# x, activity, u, u_ex, err'
+        else
+          write(io,'(A)') '# x, activity, u'
+        end if
         do e = 1, ne
         do p = 0, po
-          if(l==1) then
+          if (cl_problem % HasExactSolution()) then
             write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
-                mlsdc % level(l) % cl_operator % x(p,e), ref(e) &
+                mlsdc % level(l) % cl_operator % x(p,e)        &
+              , merge(ref(e), act(e), l == 1)                 &
               , u_h(p,e,:,mt,nt), u_x(p,e,:,mt,nt)              &
               , u_h(p,e,:,mt,nt) - u_x(p,e,:,mt,nt)
           else
             write(io,'(1(ES17.9E3,1X),I10,1X,99(ES17.9E3,1X))') &
-                mlsdc % level(l) % cl_operator % x(p,e), act(e) &
-              , u_h(p,e,:,mt,nt), u_x(p,e,:,mt,nt)              &
-              , u_h(p,e,:,mt,nt) - u_x(p,e,:,mt,nt)
+                mlsdc % level(l) % cl_operator % x(p,e)        &
+              , merge(ref(e), act(e), l == 1), u_h(p,e,:,mt,nt)
           end if
         end do
         end do
@@ -540,49 +548,45 @@ program Conservation_Law_ML
 
   ! evaluation and output of results ...........................................
 
-  err_composite = 0
-  do l = n_level, 1, -1
-    associate( u_h => u_h       % level  (l) % val              &
-             , u_x => u_x       % level  (l) % val              &
-             , ne  => mlsdc_opt % n_space(l)                    &
-             , po  => mlsdc_opt % p_space(l)                    &
-             , mt  => mlsdc     % level  (l) % m_time           &
-             , nt  => mlsdc_opt % n_time (l)                    &
-             , Me  => mlsdc     % level  (l) % cl_operator % Me &
-             , nc  => mlsdc     % level  (l) % cl_problem  % nc &
-             , act => mlsdc     % level  (l) % cl_operator % activity &
-             , ref => mlsdc     % level  (l) % cl_operator % refinement)
+  write(*,'(2X,A,99(ES12.5,1X))') 't_run  =', t_run - t_run_0
 
-      ! set an exact solution finest level and last step
-      if (cl_problem % HasExactSolution()) then
+  if (cl_problem % HasExactSolution()) then
+    err_composite = 0
+    do l = n_level, 1, -1
+      associate( u_h => u_h       % level  (l) % val              &
+               , u_x => u_x       % level  (l) % val              &
+               , ne  => mlsdc_opt % n_space(l)                    &
+               , po  => mlsdc_opt % p_space(l)                    &
+               , mt  => mlsdc     % level  (l) % m_time           &
+               , nt  => mlsdc_opt % n_time (l)                    &
+               , Me  => mlsdc     % level  (l) % cl_operator % Me &
+               , nc  => mlsdc     % level  (l) % cl_problem  % nc &
+               , act => mlsdc     % level  (l) % cl_operator % activity &
+               , ref => mlsdc     % level  (l) % cl_operator % refinement)
+
+        ! exact solution at the final time
         call GetExactSolution(mlsdc%level(l), t-dt_slab, t, u_x)
-      else
-        u_x = u_h +1
-      end if
 
-      err_2 = 0
-      do k = 1, ne
-      do i = 0, po
-        if(act(k)>0) then
-          err   = u_h(i, k, 1, mt, nt) - u_x(i, k, 1, mt, nt)
-          err_2 = err_2 + Me(i) * err**2
-          if (l == n_level .or. ref(k) <= 0) &
-            err_composite = err_composite + Me(i) * err**2
-        end if
-      end do
-      end do
+        err_2 = 0
+        do k = 1, ne
+        do i = 0, po
+          if(act(k)>0) then
+            err   = u_h(i, k, 1, mt, nt) - u_x(i, k, 1, mt, nt)
+            err_2 = err_2 + Me(i) * err**2
+            if (l == n_level .or. ref(k) <= 0) &
+              err_composite = err_composite + Me(i) * err**2
+          end if
+        end do
+        end do
 
-      if (l == n_level) then
-        write(*,'(2X,A,99(ES12.5,1X))') 't_run  =', t_run - t_run_0
-      end if
-      write(*,'(2X,A,I3,A,ES10.3)') &
-          'Error on level ', l, ': err_2 =', sqrt(err_2)
+        write(*,'(2X,A,I3,A,ES10.3)') &
+            'Error on level ', l, ': err_2 =', sqrt(err_2)
 
-    end associate
-  end do
+      end associate
+    end do
 
-  if (cl_problem % HasExactSolution()) &
     write(*,'(2X,A,ES22.14)') 'Composite density L2 error = ', sqrt(err_composite)
+  end if
 
 contains
 

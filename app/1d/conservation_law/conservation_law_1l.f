@@ -177,6 +177,10 @@ program Conservation_Law_1L
   end select
   call cl_problem % SetProblem(case_name)
 
+  if (.not. cl_problem % HasExactSolution()) then
+    write(*,'(A)') 'Warning: no exact solution available. Exact solution and exact error output are omitted.'
+  end if
+
   ! operators
   cl_operator_opt % xb1 = cl_problem % xb1
   cl_operator_opt % xb2 = cl_problem % xb2
@@ -318,46 +322,55 @@ program Conservation_Law_1L
 
     if (cl_problem % HasExactSolution()) then
       call cl_problem % GetExactSolution(cl_operator, t, u_0)
-    else
-      u_0 = u + 1
+      allocate(err  (nc), source = ZERO)
+      allocate(err_2(nc), source = ZERO)
     end if
-
-    allocate(err  (nc), source = ZERO)
-    allocate(err_2(nc), source = ZERO)
 
     open(newunit=io, file=trim(case_name)//'.dat')
 
-    write(io,'(A)') '# x, u, u_ex, err'
+    if (cl_problem % HasExactSolution()) then
+      write(io,'(A)') '# x, u, u_ex, err'
+    else
+      write(io,'(A)') '# x, u'
+    end if
     do k = 1, ne
     do i = 0, po
-      err   = u(i,k,:) - u_0(i,k,:)
-      err_2 = err_2 + Me(i) * err**2
-      write(io,'(99(ES17.9E3,1X))') &
-          cl_operator % x(i,k), u(i,k,:), u_0(i,k,:), err
+      if (cl_problem % HasExactSolution()) then
+        err   = u(i,k,:) - u_0(i,k,:)
+        err_2 = err_2 + Me(i) * err**2
+        write(io,'(99(ES17.9E3,1X))') &
+            cl_operator % x(i,k), u(i,k,:), u_0(i,k,:), err
+      else
+        write(io,'(99(ES17.9E3,1X))') cl_operator % x(i,k), u(i,k,:)
+      end if
     end do
     end do
     close(io)
 
     t_run = t_run  - t_run_0
-    if (cl_problem % HasExactSolution()) then
-      err_2 = sqrt(err_2)
-    else
-      err_2 = -1
-    end if
 
     write(*,*)
     write(*,'(2X,A,99(ES12.5,1X))') 't_end  =', t
     write(*,'(2X,A,99(ES12.5,1X))') 't_run  =', t_run
-    write(*,'(2X,A,99(ES12.5,1X))') 'err_max  =', maxval(abs(u - u_0))
-    write(*,'(2X,A,99(ES12.5,1X))') 'err_2  =', err_2
+    if (cl_problem % HasExactSolution()) then
+      err_2 = sqrt(err_2)
+      write(*,'(2X,A,99(ES12.5,1X))') 'err_max  =', maxval(abs(u - u_0))
+      write(*,'(2X,A,99(ES12.5,1X))') 'err_2  =', err_2
+    end if
 
     open(newunit=io, file=trim(case_name)//'.run')
     write(io,'(A)',advance='NO') '# cfl, dt, t_end, t_run'
-    do k = 1, nc
-      write(io,'(A,I0)',advance='NO') ', err_',k
-    end do
+    if (cl_problem % HasExactSolution()) then
+      do k = 1, nc
+        write(io,'(A,I0)',advance='NO') ', err_',k
+      end do
+    end if
     write(io,'(A)',advance='YES')
-    write(io,'(99(ES17.9E3,1X))') dt/tau_conv, dt, t_end, t_run, err_2
+    if (cl_problem % HasExactSolution()) then
+      write(io,'(99(ES17.9E3,1X))') dt/tau_conv, dt, t_end, t_run, err_2
+    else
+      write(io,'(99(ES17.9E3,1X))') dt/tau_conv, dt, t_end, t_run
+    end if
     close(io)
 
   end associate
