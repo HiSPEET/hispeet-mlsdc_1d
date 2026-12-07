@@ -1,7 +1,26 @@
+!------------------------------------------------------------------------------!
+! This file is part of HiSPEET: High-order Spectral Element Techniques         !
+!                                                                              !
+! Copyright (C) 2026 by the HiSPEET authors and the                            !
+! Chair of Fluid Mechanics, TU Dresden, 01062 Dresden, Germany                 !
+!                                                                              !
+! HiSPEET is free software: you can redistribute it and/or modify              !
+! it under the terms of the GNU General Public License as published by         !
+! the Free Software Foundation, either version 3 of the License, or            !
+! (at your option) any later version.                                          !
+!                                                                              !
+! HiSPEET is distributed in the hope that it will be useful,                   !
+! but WITHOUT ANY WARRANTY; without even the implied warranty of               !
+! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.                         !
+! See the GNU General Public License for more details.                         !
+!                                                                              !
+! You should have received a copy of the GNU General Public License            !
+! along with HiSPEET. If not, see <http://www.gnu.org/licenses/>.              !
+!------------------------------------------------------------------------------!
+
 !> summary:  Error estimator for one-dimensional spectral approximations
 !> author:   Matti Schulze, Erik Pfister
 !> date:     2024/11/19
-!> license:  Institute of Fluid Mechanics, TU Dresden, 01062 Dresden, Germany
 !>
 !> Evaluates an estimate of the L2 error from the decay of the Legendre
 !> coefficients.
@@ -172,12 +191,12 @@ contains
     select case(decay)
     ! exponential
     case(1)
-      x = real(indices(size(indices)-N+1:size(indices)))
+      x = real(indices(size(indices)-N+1:size(indices)), RNP)
     ! algebraic
     case(2)
       ! Mode zero is outside the domain of the algebraic fit.
       if (any(indices(size(indices)-N+1:size(indices)) == 0)) return
-      x = log(real(indices(size(indices)-N+1:size(indices))))
+      x = log(real(indices(size(indices)-N+1:size(indices)), RNP))
     case default
       return
     end select
@@ -187,7 +206,7 @@ contains
     else
       ! 2û²/(2i+1) ≈ c * exp(-σ * i)
       y = log(2 * u_le_filt(size(u_le_filt)-N+1:size(u_le_filt))**2 &
-        / (2 * real(indices(size(indices)-N+1:size(indices))) + 1)   )
+        / (2 * real(indices(size(indices)-N+1:size(indices)), RNP) + 1)   )
     end if
 
     sum_x  = sum(x)
