@@ -46,18 +46,22 @@ module Error_Estimator
 contains
 
   !-----------------------------------------------------------------------------
-  !> Error estimator 1D
+  !> Estimates the L2 error from nodal values
 
   subroutine Error_Est_1D(this, u, N, decay, quad, temporal, nodes, VL_inv, &
                           fit_amplitudes)
-    class(ErrorEstimator), intent(inout) :: this
-    real(RNP),       intent(in) :: u(:)
-    integer,         intent(in) :: N, decay
-    logical,         intent(in) :: quad, temporal
-    character(len=*), intent(in) :: nodes
-    real(RNP),       intent(in) :: VL_inv(:,:)
-    ! Optional exponential amplitude fit; weighted squares remain the default.
-    logical, optional, intent(in) :: fit_amplitudes
+    class(ErrorEstimator), intent(inout) :: this           !< error estimator
+    real(RNP),             intent(in)    :: u(:)           !< nodal values
+    integer,               intent(in)    :: N              !< fitted tail modes
+    integer,               intent(in)    :: decay          !< decay model
+      !! 1: exponential, 2: algebraic.
+    logical,               intent(in)    :: quad           !< include quadrature
+    logical,               intent(in)    :: temporal       !< use temporal order
+    character(len=*),      intent(in)    :: nodes          !< collocation nodes
+      !! 'L': Lobatto, 'RR': Radau-right.
+    real(RNP),             intent(in)    :: VL_inv(:,:)    !< inverse modal VDM
+    logical, optional,     intent(in)    :: fit_amplitudes !< fit amplitudes [F]
+      !! For exponential decay only. Otherwise fit weighted squares.
 
     integer :: px
 
@@ -122,18 +126,22 @@ contains
   end function Calculate_truncation_error
 
   !-----------------------------------------------------------------------------
-  !> Compute 1D error estimate
+  !> Estimates the L2 error from Legendre coefficients
 
   function Error_1D( &
       u_le, px, decay, N, quad, temporal, nodes, fit_amplitudes) result(err_est)
-    real(RNP),        intent(in) :: u_le(:)
-    integer,          intent(in) :: px, decay, N
-    logical,          intent(in) :: quad
-    logical,          intent(in) :: temporal
-    character(len=*), intent(in) :: nodes
-
-    ! Applies only to exponential decay (decay=1); absent means weighted squares.
-    logical, optional, intent(in) :: fit_amplitudes
+    real(RNP),         intent(in) :: u_le(:)        !< Legendre modes 0:px
+    integer,           intent(in) :: px             !< polynomial degree
+    integer,           intent(in) :: decay          !< decay model
+      !! 1: exponential, 2: algebraic.
+    integer,           intent(in) :: N              !< fitted tail modes
+    logical,           intent(in) :: quad           !< include quadrature
+    logical,           intent(in) :: temporal       !< use temporal order
+    character(len=*),  intent(in) :: nodes          !< collocation nodes
+      !! 'L': Lobatto, 'RR': Radau-right.
+    logical, optional, intent(in) :: fit_amplitudes !< fit amplitudes [F]
+      !! For exponential decay only. Otherwise fit weighted squares.
+    real(RNP)                     :: err_est        !< estimated L2 error
 
     real(RNP), allocatable :: u_le_filt(:)
     integer,   allocatable :: indices(:)
@@ -141,7 +149,6 @@ contains
     real(RNP) :: c, sigma
     real(RNP) :: sum_x, sum_y, sum_xx, sum_xy
     real(RNP) :: x(N), y(N)
-    real(RNP) :: err_est
     integer   :: i, p_fit
     logical   :: amplitude_fit
     real(RNP) :: a
