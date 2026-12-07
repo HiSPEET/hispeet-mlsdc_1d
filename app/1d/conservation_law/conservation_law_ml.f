@@ -189,6 +189,10 @@ program Conservation_Law_ML
     close(io)
   end if
 
+  if (n_level < 3 .and. mg_start == 3) then
+    error stop 'FMG requires at least three levels'
+  end if
+
   ! Preserve historical behaviour unless the FMG reset is explicitly overridden.
   select case(fmg_coarse_reset)
   case(0)
