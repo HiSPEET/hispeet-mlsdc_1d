@@ -28,7 +28,6 @@
 /
 
 &time_integration_prm
-  opt_pre_isd1%n_stage = 2
   opt_pre_isd1%diffusion_update = F
   opt_sdc_isd1%diffusion_start = 2
   opt_sdc_isd1%n_stage = 2

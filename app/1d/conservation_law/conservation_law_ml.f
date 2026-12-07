@@ -102,7 +102,7 @@ program Conservation_Law_ML
   integer :: n_space (max_n_level) = -1 ! number of elements in space
   integer :: p_time  (max_n_level) = -1 ! polynomial degree of time step
   integer :: n_time  (max_n_level) = -1 ! number of time steps in one slice
-  integer :: n_stage_p (max_n_level) = -1 ! number of SI predictor stages
+  integer :: n_stage_p (max_n_level) =  1 ! number of SI predictor stages
 
   namelist/discretization_prm/ p_space, n_space, p_time, n_time, n_stage_p
 

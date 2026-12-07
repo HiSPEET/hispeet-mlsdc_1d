@@ -34,7 +34,6 @@
   time_method = 2
   sdc_method = 2
   opt_pre_isd1%imex_mode = 1
-  opt_pre_isd1%n_stage = 1 ! SI(1) predictor
   opt_pre_isd1%diffusion_method = 4
   opt_pre_isd1%diffusion_i_max = 100
   opt_pre_isd1%diffusion_r_red = 1e-10

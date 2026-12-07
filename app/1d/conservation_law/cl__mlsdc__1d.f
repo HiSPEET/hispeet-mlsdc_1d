@@ -266,7 +266,7 @@ contains
     allocate(opt % p_time (n_level))
     allocate(opt % n_time (n_level))
     allocate(opt % q_conv (n_level))
-    allocate(opt % n_stage_p(n_level))
+    allocate(opt % n_stage_p(n_level), source = 1)
     allocate(opt % imex_mode(n_level))
     allocate(opt % diffusion_method_p(n_level))
     allocate(opt % diffusion_i_max_p(n_level))
