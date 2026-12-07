@@ -59,25 +59,32 @@ module CL__MLSDC__Check_Adaptivity
 
 contains
 
+  !-----------------------------------------------------------------------------
+  !> Updates element refinement and activity markers
+
   subroutine Check_Adaptivity( this, mlsdc, mlsdc_opt, refine, coarsen &
-                             , N, decay, dt_slab, u_h, u_x             &
-                             , error_est_switch, err_embedded &
+                             , N, decay, dt_slab, u_h, u_x          &
+                             , error_est_switch, err_embedded      &
                              , initial_selection )
-    class(CheckAdaptivity),      intent(inout)  :: this
-    type(CL_MLSDC_1D),          intent(inout)  :: mlsdc
-    type(CL_MLSDC_Options_1D),  intent(inout)  :: mlsdc_opt
-    type(CL_MLSDC_Variable_1D), intent(inout)  :: u_h, u_x
+    class(CheckAdaptivity),     intent(inout) :: this      !< adaptivity handler
+    type(CL_MLSDC_1D),          intent(inout) :: mlsdc     !< MLSDC levels
+    type(CL_MLSDC_Options_1D),  intent(inout) :: mlsdc_opt !< MLSDC options
+    type(CL_MLSDC_Variable_1D), intent(inout) :: u_h       !< approximation
+    type(CL_MLSDC_Variable_1D), intent(inout) :: u_x       !< exact solution
 
-    real(RNP), intent(in) :: dt_slab
-    real(RNP), intent(in) :: refine, coarsen
-    integer,   intent(in) :: N, decay
-    integer,   intent(in) :: error_est_switch
-      !! error estimator: 1 exact, 2 estimated, 3 Henderson
+    real(RNP), intent(in) :: dt_slab          !< time slab width
+    real(RNP), intent(in) :: refine           !< refinement threshold
+    real(RNP), intent(in) :: coarsen          !< coarsening threshold
+    integer,   intent(in) :: N                !< fitted tail modes
+    integer,   intent(in) :: decay            !< 1 exponential, 2 algebraic
+    integer,   intent(in) :: error_est_switch !< error indicator
+      !! 1: exact error, 2: proposed estimator, 3: Henderson.
 
-    logical, optional, intent(in) :: initial_selection
+    logical, optional, intent(in) :: initial_selection !< reset markers [F]
+      !! Use the refinement threshold for a fresh selection.
 
-    ! embedded error taken from the V cycle
-    type(level_block), allocatable, intent(in) :: err_embedded(:)
+    type(level_block), allocatable, intent(in) :: err_embedded(:) !< cycle error
+      !! Change between the last two V-cycles, by level.
 
     ! error estimator
     type(ErrorEstimator) :: err_est
