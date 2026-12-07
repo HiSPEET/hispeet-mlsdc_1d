@@ -1,7 +1,26 @@
+!------------------------------------------------------------------------------!
+! This file is part of HiSPEET: High-order Spectral Element Techniques         !
+!                                                                              !
+! Copyright (C) 2026 by the HiSPEET authors and the                            !
+! Chair of Fluid Mechanics, TU Dresden, 01062 Dresden, Germany                 !
+!                                                                              !
+! HiSPEET is free software: you can redistribute it and/or modify              !
+! it under the terms of the GNU General Public License as published by         !
+! the Free Software Foundation, either version 3 of the License, or            !
+! (at your option) any later version.                                          !
+!                                                                              !
+! HiSPEET is distributed in the hope that it will be useful,                   !
+! but WITHOUT ANY WARRANTY; without even the implied warranty of               !
+! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.                         !
+! See the GNU General Public License for more details.                         !
+!                                                                              !
+! You should have received a copy of the GNU General Public License            !
+! along with HiSPEET. If not, see <http://www.gnu.org/licenses/>.              !
+!------------------------------------------------------------------------------!
+
 !> summary:  Base class for compressible Navier-Stokes problems
 !> author:   Joerg Stiller, Benedikt Wex
 !> date:     2023/11/03
-!> license:  Institute of Fluid Mechanics, TU Dresden, 01062 Dresden, Germany
 !===============================================================================
 
 module CL__Problem__CNS__1D
@@ -116,8 +135,8 @@ module CL__Problem__CNS__1D
     !---------------------------------------------------------------------------
     !> Implicit CNS diffusion solver
 
-    module subroutine DiffusionSolver &
-        (this, cl_operator, dt, theta, bv, f, u_0, u, method, i_max, r_red, r_max)
+    module subroutine DiffusionSolver( this, cl_operator, dt, theta, bv, f &
+                                     , u_0, u, method, i_max, r_red, r_max )
 
       class(CL_Problem_CNS_1D), intent(in)    :: this
       class(CL_Operator_1D),    intent(in)    :: cl_operator
@@ -270,8 +289,7 @@ contains
     real(RNP), contiguous,    intent(in)  :: u  (0:,:,:)
     real(RNP), contiguous,    intent(out) :: r_c(0:,:,:)
 
-    real(RNP), allocatable, save :: h_c(:,:)
-    real(RNP), allocatable :: MD_t(:,:), f_q(:,:), u_q(:,:)
+    real(RNP), allocatable :: MD_t(:,:), f_q(:,:), u_q(:,:), h_c(:,:)
     real(RNP), allocatable :: u_l(:,:), u_r(:,:)
     logical :: use_interpolation
     integer :: e, i, j, j0
@@ -286,11 +304,7 @@ contains
 
       ! initialization .........................................................
 
-      !$omp master
-      allocate(h_c(0:ne,3))
-      !$omp end master
-
-      allocate(MD_t(0:po, 0:qo), f_q(0:qo,3), u_q(0:qo,3))
+      allocate(MD_t(0:po, 0:qo), f_q(0:qo,3), u_q(0:qo,3), h_c(0:ne,3))
 
       use_interpolation = qo /= po
 
@@ -376,19 +390,21 @@ contains
         h_c(e,:) = NumericalConvectiveFlux(this, u_l(e,:), u_r(e,:))
       end do
 
+      !$omp do
       do e = 1, ne
         if (activity(e) > 0) then
           r_c( 0,e,:) = r_c( 0,e,:) + h_c(e-1,:)
           r_c(po,e,:) = r_c(po,e,:) - h_c(e,:)
+          if (any(ieee_is_nan(r_c(:,e,:)))) then
+            write(*,'(A,I0)') 'NaN in CNS convection term, element ', e
+            error stop 'Invalid CNS convection term'
+          end if
         end if
       end do
 
       ! finalization ...........................................................
 
-      !$omp barrier
-      !$omp master
-      deallocate(MD_t, f_q, u_q, h_c)
-      !$omp end master
+      deallocate(MD_t, f_q, u_q, h_c, u_l, u_r)
 
     end associate
 
@@ -427,7 +443,8 @@ contains
 
     character, parameter :: comp = 'S'
 
-    call GetHybridDiffusionTerm(this, cl_operator, comp, theta, bv, u_0, u, r_sd)
+    call GetHybridDiffusionTerm( &
+        this, cl_operator, comp, theta, bv, u_0, u, r_sd)
 
   end subroutine GetSDTerm
 
