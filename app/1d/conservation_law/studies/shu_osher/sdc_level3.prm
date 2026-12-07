@@ -8,12 +8,12 @@
   n_level = 1
   ! Single-level SDC: total corrector iterations = n_cycle * n_coarse.
   n_cycle = 1
-  ! Corrector sweeps per cycle; post_smooth adds no sweep for a single level.
+  ! Corrector sweeps per cycle. post_smooth adds no sweep for a single level.
   n_coarse = 4
   n_space = 400
   p_space = 8
   n_time = 1
-  ! Historical time degree (po_t); M = p_time + 1 collocation nodes per level.
+  ! Historical time degree (po_t). M = p_time + 1 collocation nodes per level.
   p_time = 7
   n_stage_p = 2
 /

@@ -14,7 +14,7 @@
   n_fmg_cycle = 2
   dt_slab = 0.01611574
   n_level = 3
-  ! Main V-cycles; fine-grid corrector iterations = n_cycle * pre_sweep.
+  ! Main V-cycles. Fine-grid corrector iterations = n_cycle * pre_sweep.
   ! post_smooth=T adds one final sweep: n_cycle+1 for pre_sweep=1 (manuscript superscript).
   n_cycle = 2
   ! Coarsest-level corrector sweeps per V-cycle.
@@ -22,7 +22,7 @@
   n_space = 40 80 160
   p_space = 12 12 12
   n_time = 1 1 1
-  ! Historical time degree (po_t); M = p_time + 1 collocation nodes per level.
+  ! Historical time degree (po_t). M = p_time + 1 collocation nodes per level.
   p_time = 2 4 6
   n_stage_p = 1 1 1
 /

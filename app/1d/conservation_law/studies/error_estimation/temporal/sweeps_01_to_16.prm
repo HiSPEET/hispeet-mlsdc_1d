@@ -8,9 +8,9 @@
   n_space = 32
   p_space = 15
   n_time = 1
-  ! Historical time degree (po_t); M = p_time + 1 collocation nodes per level.
+  ! Historical time degree (po_t). M = p_time + 1 collocation nodes per level.
   p_time = 5
-  ! Number of SDC corrector sweeps; errors are reported after each sweep.
+  ! Number of SDC corrector sweeps. Errors are reported after each sweep.
   n_sweep = 16
   n_stage_p = 1
 /
