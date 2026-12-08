@@ -20,7 +20,7 @@
 
 !> summary:  Module to evaluate adaptivity
 !> author:   Matti Schulze, Erik Pfister-Hoffmann
-!> date:     2025/1/22
+!> date:     2025/01/22
 !>
 !> Evaluates elementwise refinement markers and handles newly spawned and
 !> coarsened elements.

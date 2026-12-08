@@ -49,10 +49,10 @@ contains
     logical :: is_consistent
     integer :: c, e, l, m, n, n1, n2
 
-    associate( iop_x => this % iop_cf_x &
-             , iop_t => this % iop_cf_t &
+    associate( iop_x      => this % iop_cf_x                 &
+             , iop_t      => this % iop_cf_t                 &
              , refinement => this % cl_operator % refinement &
-             , activity   => this % cl_operator % activity)
+             , activity   => this % cl_operator % activity   )
 
       ! initialization .........................................................
 
@@ -196,7 +196,7 @@ contains
         do m = o_t, mt_c
         do c = 1  , nc
         do e = 1  , ns_c
-            if (activity(e) > 0) then
+          if (activity(e) > 0) then
             n1 = 2 * n - 1
             n2 = 2 * n
             r_c(:,e,c,m,n) = 0

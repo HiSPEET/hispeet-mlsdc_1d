@@ -60,11 +60,11 @@ module CL__MLSDC__1D
     integer :: n_level = -1  !< number of space-time levels
 
     ! level parameters
-    integer, allocatable :: p_space(:) !< polynomial degree of elements space
-    integer, allocatable :: n_space(:) !< number of elements in space
-    integer, allocatable :: p_time(:)  !< polynomial degree of time step
-    integer, allocatable :: n_time(:)  !< number of time steps in one slice
-    integer, allocatable :: q_conv(:)  !< quadrature degree for convection
+    integer, allocatable :: p_space  (:) !< polynomial degree of elements space
+    integer, allocatable :: n_space  (:) !< number of elements in space
+    integer, allocatable :: p_time   (:) !< polynomial degree of time step
+    integer, allocatable :: n_time   (:) !< number of time steps in one slice
+    integer, allocatable :: q_conv   (:) !< quadrature degree for convection
     integer, allocatable :: n_stage_p(:) !< number of SI stages (predictor)
     integer, allocatable :: imex_mode(:) !< IMEX mode of predictor
     integer, allocatable :: diffusion_method_p(:)

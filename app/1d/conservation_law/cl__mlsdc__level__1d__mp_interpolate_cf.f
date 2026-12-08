@@ -52,8 +52,8 @@ contains
     logical :: is_consistent
     integer :: c, e, l, m, n, n1, n2
 
-    associate( iop_x => this % iop_cf_x &
-             , iop_t => this % iop_cf_t &
+    associate( iop_x      => this % iop_cf_x                 &
+             , iop_t      => this % iop_cf_t                 &
              , refinement => this % cl_operator % refinement &
              , spawned    => this % cl_operator % spawned    )
 

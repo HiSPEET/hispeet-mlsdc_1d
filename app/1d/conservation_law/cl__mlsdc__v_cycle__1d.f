@@ -49,8 +49,8 @@ contains
   !> Index c indicates the coarser grid of the iteration
 
   subroutine CL_MLSDC_V_Cycle_1D(mlsdc, t, dt, n_s1, n_s2, n_coarse, n_cycle &
-                                , u, u_x, post_smooth, fmgl, err_embedded      &
-                                , coarse_reset)
+                                , u, u_x, post_smooth, fmgl, err_embedded    &
+                                , coarse_reset                               )
     class(CL_MLSDC_1D), intent(in) :: mlsdc
     real(RNP), intent(in) :: t        !< start time
     real(RNP), intent(in) :: dt       !< thickness of time slab
@@ -58,10 +58,10 @@ contains
     integer,   intent(in) :: n_s2     !< number of post-smoothing sweeps
     integer,   intent(in) :: n_coarse !< number of sweeps for coarse solution
     integer,   intent(in) :: n_cycle  !< number of cycles to perform
-    class(CL_MLSDC_Variable_1D), intent(inout) :: u   !< approximate solution
-    class(CL_MLSDC_Variable_1D), intent(in)    :: u_x !< exact solution
-    logical                    , intent(in)    :: post_smooth
-    integer, optional          , intent(in)    :: fmgl !< FMG top level
+    class(CL_MLSDC_Variable_1D), intent(inout) :: u    !< approximate solution
+    class(CL_MLSDC_Variable_1D), intent(in)    :: u_x  !< exact solution
+    logical,                     intent(in)    :: post_smooth
+    integer, optional,           intent(in)    :: fmgl !< FMG top level
     type(level_block), allocatable, intent(out), optional :: err_embedded(:)
       !! embedded error
     logical, optional, intent(in) :: coarse_reset
@@ -122,7 +122,7 @@ contains
                  , g_c  => g % level(l-1) % val &
                  , Pu_f => v % level(l-1) % val &
                  , u_f  => u % level(l  ) % val &
-                 , u_c  => u % level(l-1) % val)
+                 , u_c  => u % level(l-1) % val )
 
           ! pre-smoothing
           call mlsdc % level(l) % ApplyCorrector(dt, t, g_f, u_f, n_s1)
@@ -135,7 +135,6 @@ contains
           call mlsdc % level(l) % GetResidual(dt, t, g_f, u_f, r_f)
           ! restrict residual to coarse level
           call mlsdc % level(l-1) % Restrict_FC(r_f, Rr_f)
-
 
           ! Preserve inactive/frozen entries; Project_FC updates active ones only.
           Pu_f = u_c
@@ -168,13 +167,13 @@ contains
       ! coarse to fine .........................................................
 
       do l = 2, l_top
-        associate( g     => g % level(l  ) % val &
-                 , v_cr  => r % level(l-1) % val &
-                 , Iv_cr => r % level(l  ) % val &
-                 , Pu_f  => v % level(l-1) % val &
-                 , u_f   => u % level(l  ) % val &
-                 , u_c   => u % level(l-1) % val &
-                 , activity => mlsdc % level(l) % cl_operator % activity &
+        associate( g          => g % level(l  ) % val &
+                 , v_cr       => r % level(l-1) % val &
+                 , Iv_cr      => r % level(l  ) % val &
+                 , Pu_f       => v % level(l-1) % val &
+                 , u_f        => u % level(l  ) % val &
+                 , u_c        => u % level(l-1) % val &
+                 , activity   => mlsdc % level(l)   % cl_operator % activity  &
                  , refinement => mlsdc % level(l-1) % cl_operator % refinement)
 
           ne_c = ubound(u_c, 2)
@@ -197,7 +196,7 @@ contains
           deallocate(mask)
           ! interpolate to finer grid
           call mlsdc % level(l-1) % Interpolate_CF( v_cr, Iv_cr &
-                                                  , complete=.false. )
+                            , complete=.false. )
 
           allocate(mask(ne_f), source = activity > 0)
           ! apply the interpolated coarse-grid correction

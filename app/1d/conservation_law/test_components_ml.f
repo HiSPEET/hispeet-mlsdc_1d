@@ -76,25 +76,25 @@ program Test_Components_MLSDC
 
   integer, parameter :: max_n_level = 20 ! upper bound for number of levels
 
-  real(RNP) :: dt_slab  = 0.01  ! thickness of one time slab
-  integer   :: n_level  = 2     ! number of space-time levels
-  integer   :: n_cycle  = 2     ! number of v-cycles
-  integer   :: n_coarse = 2     ! number of coarse sweeps
-  integer   :: n_fmg_cycle = 1  ! cycles per added FMG level
+  real(RNP) :: dt_slab     = 0.01 ! thickness of one time slab
+  integer   :: n_level     = 2    ! number of space-time levels
+  integer   :: n_cycle     = 2    ! number of v-cycles
+  integer   :: n_coarse    = 2    ! number of coarse sweeps
+  integer   :: n_fmg_cycle = 1    ! cycles per added FMG level
   character :: projection_method = 'I' ! I: interpolation, P: L2 projection
   integer   :: projection_smooth = 0   ! spatial projection smoothing mode
   logical   :: coarse_reset = .true.   ! initialize coarse iterate with Pu_f
 
   namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse       &
-                              , n_fmg_cycle, projection_method           &
-                              , projection_smooth, coarse_reset
+                             , n_fmg_cycle, projection_method           &
+                             , projection_smooth, coarse_reset
 
-  integer :: p_space (max_n_level) = -1 ! polynomial degree of elements space
-  integer :: n_space (max_n_level) = -1 ! number of elements in space
-  integer :: p_time  (max_n_level) = -1 ! polynomial degree of time step
-  integer :: n_time  (max_n_level) = -1 ! number of time steps in one slice
-  integer :: n_sweep (max_n_level) = -1 ! number of SDC sweeps corrector
-  integer :: n_stage_p (max_n_level) =  1 ! number of SI predictor stages
+  integer :: p_space  (max_n_level) = -1 ! polynomial degree of elements space
+  integer :: n_space  (max_n_level) = -1 ! number of elements in space
+  integer :: p_time   (max_n_level) = -1 ! polynomial degree of time step
+  integer :: n_time   (max_n_level) = -1 ! number of time steps in one slice
+  integer :: n_sweep  (max_n_level) = -1 ! number of SDC sweeps corrector
+  integer :: n_stage_p(max_n_level) =  1 ! number of SI predictor stages
   ! for tests if different settings on different levels make a difference
   integer :: imex_mode (max_n_level) = -1
   integer :: diffusion_method_p (max_n_level) = -1
@@ -104,11 +104,11 @@ program Test_Components_MLSDC
   integer :: diffusion_i_max_s (max_n_level) = -1
 
   namelist/discretization_prm/ p_space, n_space, p_time, n_time      &
-                               , n_sweep, n_stage_p, imex_mode       &
-                               , diffusion_method_p                 &
-                               , diffusion_i_max_p, diffusion_start &
-                               , diffusion_method_s                 &
-                               , diffusion_i_max_s
+                             , n_sweep, n_stage_p, imex_mode       &
+                             , diffusion_method_p                 &
+                             , diffusion_i_max_p, diffusion_start &
+                             , diffusion_method_s                 &
+                             , diffusion_i_max_s
 
   ! time integration -- still needs to be configured
   class(CL_TimeIntegrator_Options_1D), allocatable :: opt_pre
@@ -125,14 +125,14 @@ program Test_Components_MLSDC
   namelist/time_integration_prm/ opt_sdc_euler, opt_sdc_isd1
 
   ! component testing
-  integer :: projection_switch    ! switch for projection test
-  integer :: interpolation_switch ! switch for interpolation test
-  integer :: residual_switch      ! switch for collocation residual test
-  integer :: restriction_switch   ! switch for restriction test
-  integer :: predictor_switch     ! switch for predictor test
-  integer :: corrector_switch     ! switch for corrector test
-  integer :: vcycle_switch        ! switch for v cycle
-  real(RNP) :: pf = 10 ! order of filtering
+  integer   :: projection_switch    ! switch for projection test
+  integer   :: interpolation_switch ! switch for interpolation test
+  integer   :: residual_switch      ! switch for collocation residual test
+  integer   :: restriction_switch   ! switch for restriction test
+  integer   :: predictor_switch     ! switch for predictor test
+  integer   :: corrector_switch     ! switch for corrector test
+  integer   :: vcycle_switch        ! switch for v cycle
+  real(RNP) :: pf = 10              ! order of filtering
 
   namelist/component_testing_prm/ projection_switch, interpolation_switch, &
                                   residual_switch, restriction_switch,     &
@@ -150,8 +150,8 @@ program Test_Components_MLSDC
                                fit_amplitudes
 
   ! MLSDC
-  type(CL_MLSDC_1D)          :: mlsdc
-  type(CL_MLSDC_Options_1D)  :: mlsdc_opt
+  type(CL_MLSDC_1D)         :: mlsdc
+  type(CL_MLSDC_Options_1D) :: mlsdc_opt
 
   type(CL_MLSDC_Variable_1D)     :: u_h, u_x
   real(RNP)                      :: t_0, t_1, dt
@@ -171,7 +171,7 @@ program Test_Components_MLSDC
   character(len=20), allocatable :: sname(:)
   real(RNP)                      :: dt_f, int_f, int_c
   real(RNP)                      :: t_run, t_run_0
-  real(RNP), allocatable :: Q_ad(:,:) ! filtering operator
+  real(RNP), allocatable         :: Q_ad(:,:) ! filtering operator
 
   ! initialization .............................................................
 
@@ -307,19 +307,6 @@ program Test_Components_MLSDC
                , n_time_c  => mlsdc_opt % n_time (l-1)          )
 
         call mlsdc % level(l) % Project_FC(u_xf, u_hc)
-
-        !! filtering
-        !allocate(Q_ad(0:p_space_c, 0:p_space_c))
-        !call mlsdc % level(l-1) % cl_operator % eop &
-        !    % Get_Legendre_CosFilter(12, Q_ad)
-        !do n = 1, n_time_c
-        !do m = 0, m_time_c
-        !do e = 1, n_space_c
-        !  u_hc(:,e,1,m,n) = matmul(Q_ad, u_hc(:,e,1,m,n))
-        !end do
-        !end do
-        !end do
-        !deallocate(Q_ad)
 
         err_max = maxval(abs( u_hc(:,:,:,m_time_c,n_time_c) &
                                - u_xc(:,:,:,m_time_c,n_time_c)))
@@ -811,9 +798,9 @@ contains
   !> the previous sweep) and the modified truncation error.
 
   subroutine TestErrorEstimator(level, dt, t_0, g, u_h, u_x, n_sweep)
-    class(CL_MLSDC_Level_1D), intent(in) :: level !< space-time level
-    real(RNP),             intent(in)    :: dt  !< size of the time slice
-    real(RNP),             intent(in)    :: t_0 !< start time of the slice
+    class(CL_MLSDC_Level_1D), intent(in) :: level   !< space-time level
+    real(RNP),             intent(in)    :: dt      !< size of the time slice
+    real(RNP),             intent(in)    :: t_0     !< start time of the slice
     real(RNP), contiguous, intent(in)    :: g(0:,:,:,0:,:)   !< FAS correction
     real(RNP), contiguous, intent(inout) :: u_h(0:,:,:,0:,:) !< approximation
     real(RNP), contiguous, intent(in)    :: u_x(0:,:,:,0:,:) !< exact solution

@@ -72,9 +72,9 @@ program Conservation_Law_ML
   !   - 'burgers__moving_front'
   !   - 'cns__front'
 
-  real(RNP) :: t_start   = 0.00  ! start time
-  real(RNP) :: t_end     = 0.01  ! end time
-  integer   :: nt_max    = -1    ! maximal time steps
+  real(RNP) :: t_start   = 0.00    ! start time
+  real(RNP) :: t_end     = 0.01    ! end time
+  integer   :: nt_max    = -1      ! maximal time steps
   logical   :: adjust_dt = .false. ! adjust time step to dt = t_end / nt
 
   namelist/problem_prm/ problem_name, t_start, t_end, nt_max, adjust_dt
@@ -83,32 +83,32 @@ program Conservation_Law_ML
 
   integer, parameter :: max_n_level = 20 ! upper bound for number of levels
 
-  real(RNP) :: dt_slab  = 0.1  ! thickness of one time slab
-  integer   :: n_level  = 2    ! number of space-time levels
-  integer   :: n_cycle  = 2    ! number of v-cycles
-  integer   :: n_coarse = 2    ! number of coarse sweeps
-  integer   :: n_fmg_cycle = 1 ! cycles per added FMG level
+  real(RNP) :: dt_slab     = 0.1 ! thickness of one time slab
+  integer   :: n_level     = 2   ! number of space-time levels
+  integer   :: n_cycle     = 2   ! number of v-cycles
+  integer   :: n_coarse    = 2   ! number of coarse sweeps
+  integer   :: n_fmg_cycle = 1   ! cycles per added FMG level
   character :: projection_method = 'I' ! I: interpolation, P: L2 projection
   integer   :: projection_smooth = 0   ! spatial projection smoothing mode
   logical   :: coarse_reset = .true.   ! initialize coarse iterate with Pu_f
-  integer :: fmg_coarse_reset = 2 ! 0: on, 1: off, 2: inherit coarse_reset
+  integer   :: fmg_coarse_reset = 2    ! 0: on, 1: off, 2: inherit coarse_reset
   logical :: reset_during_fmg
 
   namelist/discretization_prm/ dt_slab, n_level, n_cycle, n_coarse       &
-                              , n_fmg_cycle, projection_method           &
-                              , projection_smooth, coarse_reset, fmg_coarse_reset
+                             , n_fmg_cycle, projection_method           &
+                             , projection_smooth, coarse_reset, fmg_coarse_reset
 
-  integer :: p_space (max_n_level) = -1 ! polynomial degree of elements space
-  integer :: n_space (max_n_level) = -1 ! number of elements in space
-  integer :: p_time  (max_n_level) = -1 ! polynomial degree of time step
-  integer :: n_time  (max_n_level) = -1 ! number of time steps in one slice
-  integer :: n_stage_p (max_n_level) =  1 ! number of SI predictor stages
+  integer :: p_space  (max_n_level) = -1 ! polynomial degree of elements space
+  integer :: n_space  (max_n_level) = -1 ! number of elements in space
+  integer :: p_time   (max_n_level) = -1 ! polynomial degree of time step
+  integer :: n_time   (max_n_level) = -1 ! number of time steps in one slice
+  integer :: n_stage_p(max_n_level) =  1 ! number of SI predictor stages
 
   namelist/discretization_prm/ p_space, n_space, p_time, n_time, n_stage_p
 
   ! MLSDC
-  type(CL_MLSDC_1D)          :: mlsdc
-  type(CL_MLSDC_Options_1D)  :: mlsdc_opt
+  type(CL_MLSDC_1D)         :: mlsdc
+  type(CL_MLSDC_Options_1D) :: mlsdc_opt
 
   ! time integration -- still needs to be configured
   class(CL_TimeIntegrator_Options_1D), allocatable :: opt_pre
@@ -130,16 +130,16 @@ program Conservation_Law_ML
                                , opt_sdc_euler, opt_sdc_isd1
 
   ! auxiliary variables
-  type(CL_MLSDC_Variable_1D) :: u_h, u_x
-  real(RNP)                  :: t_0, t_1, t
-  real(RNP)                  :: err_2, err, err_composite
-  real(RNP)                  :: err_max, t_run, t_run_0
-  logical                    :: exists
-  integer                    :: io, stat
-  integer                    :: l, nt, i, k, j, m, po, nc, ne, e, p
-  type(CheckAdaptivity)       :: adapt
-  type(ErrorEstimator)       :: err_est
-  type(level_block), allocatable :: err_embedded(:)
+  type(CL_MLSDC_Variable_1D)        :: u_h, u_x
+  real(RNP)                         :: t_0, t_1, t
+  real(RNP)                         :: err_2, err, err_composite
+  real(RNP)                         :: err_max, t_run, t_run_0
+  logical                           :: exists
+  integer                           :: io, stat
+  integer                           :: l, nt, i, k, j, m, po, nc, ne, e, p
+  type(CheckAdaptivity)             :: adapt
+  type(ErrorEstimator)              :: err_est
+  type(level_block), allocatable    :: err_embedded(:)
   type(StandardElementOperators_1D) :: seop
 
   type :: VL_inv_cache
@@ -519,10 +519,10 @@ program Conservation_Law_ML
     if (.not. glob_rf) then
       if (i < nt) then
         call adapt % Check_Adaptivity( mlsdc, mlsdc_opt, refine    &
-                                    , coarsen, N, decay            &
-                                    , dt_slab, u_h , u_x           &
-                                    , err_est_switch, err_embedded &
-                                    , initial_selection=(i == 1) )
+                                     , coarsen, N, decay            &
+                                     , dt_slab, u_h , u_x           &
+                                     , err_est_switch, err_embedded &
+                                     , initial_selection=(i == 1) )
       end if
     end if
     ! spread initial condition to the remaining collocation nodes

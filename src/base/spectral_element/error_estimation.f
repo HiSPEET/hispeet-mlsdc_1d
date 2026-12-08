@@ -66,8 +66,8 @@ contains
     px = size(u) - 1
 
     ! Legendre coefficients u_le = VL_inv * u
-      this % err_est = Error_1D( matmul(VL_inv, u), px, decay &
-                               , N, quad, temporal, nodes, fit_amplitudes )
+    this % err_est = Error_1D( matmul(VL_inv, u), px, decay             &
+                             , N, quad, temporal, nodes, fit_amplitudes )
 
   end subroutine Error_Est_1D
 

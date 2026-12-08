@@ -51,8 +51,8 @@ contains
     logical :: is_consistent
     integer :: c, e, l, m, n
 
-    associate( pop_x => this % pop_fc_x &
-             , pop_t => this % pop_fc_t &
+    associate( pop_x    => this % pop_fc_x               &
+             , pop_t    => this % pop_fc_t               &
              , activity => this % cl_operator % activity )
 
       ! initialization .........................................................
