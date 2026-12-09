@@ -18,6 +18,17 @@ def load(results, level, time):
     return data.reshape(-1, 13, 4)
 
 
+def load_error(results, level, time, elements):
+    path = results / f"case_lvl{level}_t{time}_err.dat"
+    if not path.exists():
+        raise FileNotFoundError(f"Missing {path}. Rerun ./run.sh for error output.")
+    error = np.loadtxt(path, usecols=1, ndmin=1)
+    if (error.shape != (elements,) or not np.isfinite(error).all()
+            or np.any(error < 0)):
+        raise ValueError(f"Invalid estimated errors in {path}")
+    return error
+
+
 def main():
     results = Path(__file__).resolve().parent / "results"
     data_dir = results / "adaptive_mlsdc"
@@ -43,6 +54,23 @@ def main():
             endpoints = data[mask][:, (0, -1), :].reshape(-1, 4)
             axis.plot(endpoints[:, 0], endpoints[:, 2], ".", ms=4,
                       label=f"MLSDC level {level}", zorder=5-level)
+        errors = [load_error(data_dir, level, time, len(data))
+                  for level, data in zip((1, 2, 3), levels)]
+        estimate = np.repeat(errors[0], 4)
+        medium_on_fine = np.repeat(medium, 2)
+        estimate[medium_on_fine] = np.repeat(errors[1], 2)[medium_on_fine]
+        estimate[fine] = errors[2][fine]
+        error_x = 0.5 * (levels[2][:, 0, 0] + levels[2][:, -1, 0])
+        error_axis = axis.twinx()
+        error_axis.set_zorder(axis.get_zorder() - 1)
+        axis.patch.set_visible(False)
+        error_curve, = error_axis.semilogy(
+            error_x, np.ma.masked_less_equal(estimate, 0),
+            color="gray", lw=1.5, alpha=0.6, label="Estimated error")
+        error_axis.set(ylabel=r"$\varepsilon_{\mathrm{est}}$", ylim=(1e-15, 1e1))
+        error_legend = axis.legend([error_curve], ["Estimated error"],
+                                  loc="lower center", fontsize=7)
+        axis.add_artist(error_legend)
         axis.set(title=f"t ≈ {time}", xlim=(-1, 1), ylim=(-0.1, 2.1))
         axis.grid(alpha=0.25)
     for axis in axes[-1]:

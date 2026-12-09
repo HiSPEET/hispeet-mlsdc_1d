@@ -46,7 +46,7 @@
 
 &adaptivity_prm
   glob_rf = F
-  log_err = F
+  log_err = T
   prnt_dat = T
   post_smooth = F
   pre_sweep = 1
