@@ -42,7 +42,7 @@ def main():
         for level, data, mask in zip((1, 2, 3), levels, (coarse, medium, fine)):
             endpoints = data[mask][:, (0, -1), :].reshape(-1, 4)
             axis.plot(endpoints[:, 0], endpoints[:, 2], ".", ms=4,
-                      label=f"MLSDC level {level}")
+                      label=f"MLSDC level {level}", zorder=5-level)
         axis.set(title=f"t ≈ {time}", xlim=(-1, 1), ylim=(-0.1, 2.1))
         axis.grid(alpha=0.25)
     for axis in axes[-1]:
