@@ -35,7 +35,7 @@ for prm in prm/*/*.prm; do
   done
   awk -v dt="$dt" -v criterion="$criterion" -v r="$refine" -v c="$coarsen" -v repeats="$repetitions" '
     /t_run  =/ {sum+=$NF; n++}
-    /Composite density L2 error =/ {err=$NF; errors++}
+    /Composite (component 1|density) L2 error =/ {err=$NF; errors++}
     END {
       if (n!=repeats || errors!=repeats || err !~ /^[0-9.]+[Ee][+-]?[0-9]+$/) exit 1
       printf "%s,%s,%s,%s,%.9g,%s\n",dt,criterion,r,c,sum/n,err

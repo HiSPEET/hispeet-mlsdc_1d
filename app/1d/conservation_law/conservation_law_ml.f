@@ -589,7 +589,7 @@ program Conservation_Law_ML
       end associate
     end do
 
-    write(*,'(2X,A,ES22.14)') 'Composite density L2 error = ', sqrt(err_composite)
+    write(*,'(2X,A,ES22.14)') 'Composite component 1 L2 error = ', sqrt(err_composite)
   end if
 
 contains

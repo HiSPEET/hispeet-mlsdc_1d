@@ -80,7 +80,8 @@ def collect():
                     raise ValueError(f"Parameters changed; rerun {group}/{prm.stem}")
                 log = (run / "run.log").read_text()
                 times.append(scalar(log, r"^\s*t_run\s*=\s*(\S+)\s*$"))
-                pattern = (r"^\s*Composite density L2 error\s*=\s*(\S+)\s*$" if adaptive else
+                pattern = (r"^\s*Composite (?:component 1|density) L2 error"
+                           r"\s*=\s*(\S+)\s*$" if adaptive else
                            r"Error on level\s+3: err_2 =\s*(\S+)")
                 errors.append(scalar(log, pattern))
                 if adaptive:

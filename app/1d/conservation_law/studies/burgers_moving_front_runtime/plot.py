@@ -48,7 +48,9 @@ def main():
                 log = (run / "run.log").read_text()
                 times.append(scalar(log, r"^\s*t_run\s*=\s*(\S+)\s*$"))
                 if "adaptive" in method:
-                    error = scalar(log, r"^\s*Composite density L2 error\s*=\s*(\S+)\s*$")
+                    error = scalar(log,
+                                   r"^\s*Composite (?:component 1|density) L2 error"
+                                   r"\s*=\s*(\S+)\s*$")
                 elif method == "imex_rk_ars443":
                     error = scalar(log, r"^\s*err_2\s*=\s*(\S+)\s*$")
                 else:
