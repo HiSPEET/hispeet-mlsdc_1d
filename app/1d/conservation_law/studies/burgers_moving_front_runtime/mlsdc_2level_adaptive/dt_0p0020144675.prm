@@ -1,0 +1,75 @@
+&problem_prm
+  problem_name = 'burgers__moving_front'
+  t_start      = 0.0
+  t_end        = 1
+  nt_max       = 100000
+  adjust_dt    = F
+/
+
+&discretization_prm
+  dt_slab   = 0.0020144675
+  n_level   = 2
+  n_space   = 80 160
+  p_space   = 12 12
+  n_time    = 1 1
+  ! Historical time degree (po_t). M = p_time + 1 collocation nodes per level.
+  p_time    = 4 6
+  n_stage_p = 1 1
+
+  ! Main V-cycles. Fine-grid corrector iterations = n_cycle * pre_sweep.
+  ! post_smooth=T adds one final sweep: n_cycle+1 for pre_sweep=1
+  ! (manuscript superscript).
+  n_cycle  = 3
+  ! Coarsest-level corrector sweeps per V-cycle.
+  n_coarse = 2
+
+  projection_method = 'I'
+  projection_smooth = 0
+  coarse_reset      = T
+/
+
+&time_integration_prm
+  mg_start    = 2
+  time_method = 2
+  sdc_method  = 2
+
+  ! Predictor
+  opt_pre_isd1%imex_mode        = 1
+  opt_pre_isd1%diffusion_method = 4
+  opt_pre_isd1%diffusion_i_max  = 100
+  opt_pre_isd1%diffusion_r_red  = 1e-10
+  opt_pre_isd1%diffusion_r_max  = 1e-12
+  opt_pre_isd1%diffusion_update = T
+
+  ! SDC corrector
+  opt_sdc_isd1%nodes              = 'RR'
+  opt_sdc_isd1%n_stage            = 2
+  opt_sdc_isd1%diffusion_start    = 1
+  opt_sdc_isd1%diffusion_method   = 4
+  opt_sdc_isd1%diffusion_i_max    = 100
+  opt_sdc_isd1%diffusion_r_red    = 1e-10
+  opt_sdc_isd1%diffusion_r_max    = 1e-12
+  opt_sdc_isd1%diffusion_update_1 = F
+  opt_sdc_isd1%diffusion_update_2 = F
+/
+
+&adaptivity_prm
+  glob_rf     = F
+  post_smooth = F
+  pre_sweep   = 1
+
+  err_est_switch = 2
+  N              = 4
+  decay          = 1
+  refine         = 1e-16
+  coarsen        = 1e-18
+
+  log_err  = F
+  prnt_dat = F
+/
+
+&burgers_moving_front_prm
+  opt%nu             = 0.01
+  mode               = 1
+  opt%dc_diffusivity = 0
+/
