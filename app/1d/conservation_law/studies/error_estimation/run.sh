@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export OMP_NUM_THREADS=1
+
 dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 solver=${SOLVER_EXECUTABLE:-${dir}/../../test_components_ml}
 [[ -x "$solver" ]] || { echo "Set SOLVER_EXECUTABLE to test_components_ml" >&2; exit 1; }
 solver=$(cd -- "$(dirname -- "$solver")" && pwd)/$(basename -- "$solver")
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 if (( $# == 0 )); then
   set -- spatial temporal

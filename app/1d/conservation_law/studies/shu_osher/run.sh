@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export OMP_NUM_THREADS=1
+
 dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 solver=${SOLVER_EXECUTABLE:-${dir}/../../conservation_law_ml}
 [[ -x "$solver" ]] || { echo "Set SOLVER_EXECUTABLE to conservation_law_ml" >&2; exit 1; }
 solver=$(cd -- "$(dirname -- "$solver")" && pwd)/$(basename -- "$solver")
-export OMP_NUM_THREADS=1
 
 # With no arguments, run all five cases once. Arguments select individual cases.
 if (( $# == 0 )); then

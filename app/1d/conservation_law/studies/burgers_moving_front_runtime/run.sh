@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export OMP_NUM_THREADS=1
+
 dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 solver_dir=$dir/../..
 ml_solver=${SOLVER_EXECUTABLE:-$solver_dir/conservation_law_ml}
 rk_solver=${SOLVER_1L_EXECUTABLE:-$solver_dir/conservation_law_1l}
 repetitions=${REPETITIONS:-5}
 [[ $repetitions =~ ^[1-9][0-9]*$ ]] || { echo "REPETITIONS must be positive" >&2; exit 1; }
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 if (( $# == 0 )); then
   set -- imex_rk_ars443 sdc_single_level mlsdc_2level_global mlsdc_2level_adaptive mlsdc_3level_adaptive

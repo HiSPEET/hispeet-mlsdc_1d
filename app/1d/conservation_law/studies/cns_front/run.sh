@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export OMP_NUM_THREADS=1
+
 dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 solver=${SOLVER_EXECUTABLE:-${dir}/../../conservation_law_ml}
 [[ -x "$solver" ]] || { echo "Set SOLVER_EXECUTABLE to conservation_law_ml" >&2; exit 1; }
 solver=$(cd -- "$(dirname -- "$solver")" && pwd)/$(basename -- "$solver")
 repetitions=${REPETITIONS:-5}
 [[ $repetitions =~ ^[1-9][0-9]*$ ]] || { echo "REPETITIONS must be positive" >&2; exit 1; }
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 if (( $# == 0 )); then
   set -- space time adaptive
