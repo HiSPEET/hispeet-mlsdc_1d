@@ -74,7 +74,7 @@ contains
     type(CL_MLSDC_Variable_1D), allocatable, save :: v   ! auxiliary
 
     logical,   allocatable, save :: mask(:)
-    integer :: c, l, l_top, i, j, nc
+    integer :: c, l, l_top, i, nc
     integer :: ne_c, ne_f
     integer :: po, ne, mt, nt
     logical :: reset_coarse
@@ -178,8 +178,7 @@ contains
 
           ne_c = ubound(u_c, 2)
           ne_f = ubound(u_f, 2)
-          nc   = ubound(u_f, 3)
-          
+
           ! activity mask
           allocate(mask(ne_c), source = refinement > 0)
 
@@ -208,31 +207,10 @@ contains
             end if
           end do
 
-          ! reconstruct omitted initial nodes
-          ! TODO: move into Interpolate_CF
           deallocate(mask)
-          allocate(mask(ne_c), source = refinement > 0)
-          do i = 1, ne_c
-            if (.not. mask(i)) then
-              do j = 1, nc
-                select case(mlsdc % level(l-1) % iop_cf_x % mode)
-                case(0)
-                  u_f(:,i,j,0,1) = u_c(:,i,j,0,1)
-                case(1)
-                  u_f(:,i,j,0,1) = matmul( &
-                      mlsdc % level(l-1) % iop_cf_x % A(:,:,1) &
-                    , u_c(:,i,j,0,1))
-                case(2)
-                  u_f(:,2*i-1,j,0,1) = matmul( &
-                      mlsdc % level(l-1) % iop_cf_x % A(:,:,1) &
-                    , u_c(:,i,j,0,1))
-                  u_f(:,2*i,j,0,1) = matmul( &
-                      mlsdc % level(l-1) % iop_cf_x % A(:,:,2) &
-                    , u_c(:,i,j,0,1))
-                end select
-              end do
-            end if
-          end do
+
+          ! reconstruct omitted initial nodes
+          call mlsdc % level(l-1) % InterpolateInitial_CF(u_c, u_f)
 
           if (l /= l_top .or. &
               l == l_top .and. c == n_cycle .and. post_smooth) then
@@ -240,7 +218,6 @@ contains
             call mlsdc % level(l) % ApplyCorrector(dt, t, g, u_f, n_s2)
           end if
 
-          deallocate(mask)
         end associate
       end do
 

@@ -292,6 +292,51 @@ contains
 
   end subroutine Interpolate_CF
 
+  !-----------------------------------------------------------------------------
+  !> Coarse-to-fine interpolation of omitted initial values
+
+  module subroutine InterpolateInitial_CF(this, u_c, u_f)
+    class(CL_MLSDC_Level_1D), intent(in) :: this !< coarse level
+    real(RNP), intent(in)    :: u_c(0:,:,:,0:,:) !< coarse solution variable
+    real(RNP), intent(inout) :: u_f(0:,:,:,0:,:) !< fine solution variable
+
+    logical, allocatable :: mask(:) ! switch for coarse elements
+    integer :: c, e, nc, ne_c
+
+    associate( iop_x      => this % iop_cf_x                 &
+             , refinement => this % cl_operator % refinement )
+
+      ! initialization .........................................................
+
+      ne_c = ubound(u_c, 2)
+      nc   = ubound(u_c, 3)
+      allocate(mask(ne_c), source = refinement > 0)
+
+      ! spatial interpolation ..................................................
+
+      do e = 1, ne_c
+        if (.not. mask(e)) then
+          do c = 1, nc
+            select case(iop_x % mode)
+            case(0)
+              u_f(:,e,c,0,1) = u_c(:,e,c,0,1)
+            case(1)
+              u_f(:,e,c,0,1) = matmul(iop_x % A(:,:,1), u_c(:,e,c,0,1))
+            case(2)
+              u_f(:,2*e-1,c,0,1) = matmul(iop_x % A(:,:,1), u_c(:,e,c,0,1))
+              u_f(:,2*e  ,c,0,1) = matmul(iop_x % A(:,:,2), u_c(:,e,c,0,1))
+            end select
+          end do
+        end if
+      end do
+
+      ! release workspace
+      deallocate(mask)
+
+    end associate
+
+  end subroutine InterpolateInitial_CF
+
   !=============================================================================
 
 end submodule MP_Interpolate_CF

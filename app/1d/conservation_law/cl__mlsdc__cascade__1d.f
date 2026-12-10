@@ -55,8 +55,7 @@ contains
 
     ! internal variables .......................................................
     type(CL_MLSDC_Variable_1D), allocatable, save :: g ! FAS RHS
-    logical,                   allocatable, save :: mask(:)
-    integer :: i, j, l, l_top, nc, ne_c
+    integer :: l, l_top
 
     ! initialization ...........................................................
 
@@ -76,8 +75,6 @@ contains
                , u_c  => u % level(l  ) % val &
                , g_c  => g % level(l  ) % val )
 
-        nc = ubound(u_c,3)
-
         ! corrector
         g_c = 0.0
         call mlsdc % level(l) % ApplyCorrector(dt, t, g_c, u_c, n_s)
@@ -85,33 +82,8 @@ contains
         ! interpolate to finer grid
         call mlsdc % level(l) % Interpolate_CF(u_c, Iu_c, complete=.false.)
 
-        ne_c = ubound(u_c,2)
-        allocate(mask(ne_c), source = &
-            mlsdc % level(l) % cl_operator % refinement > 0)
         ! reconstruct omitted initial nodes
-        ! TODO: move into Interpolate_CF
-        do i = 1, ne_c
-          if (.not. mask(i)) then
-            do j = 1, nc
-              select case(mlsdc % level(l) % iop_cf_x % mode)
-              case(0)
-                Iu_c(:,i,j,0,1) = u_c(:,i,j,0,1)
-              case(1)
-                Iu_c(:,i,j,0,1) = matmul( &
-                    mlsdc % level(l) % iop_cf_x % A(:,:,1) &
-                  , u_c(:,i,j,0,1))
-              case(2)
-                Iu_c(:,2*i-1,j,0,1) = matmul( &
-                    mlsdc % level(l) % iop_cf_x % A(:,:,1) &
-                  , u_c(:,i,j,0,1))
-                Iu_c(:,2*i,j,0,1) = matmul( &
-                    mlsdc % level(l) % iop_cf_x % A(:,:,2) &
-                  , u_c(:,i,j,0,1))
-              end select
-            end do
-          end if
-        end do
-        deallocate(mask)
+        call mlsdc % level(l) % InterpolateInitial_CF(u_c, Iu_c)
 
       end associate
     end do

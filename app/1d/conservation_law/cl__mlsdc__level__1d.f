@@ -77,6 +77,8 @@ module CL__MLSDC__Level__1D
     procedure :: ApplyPredictor !< application of SDC predictor
     procedure :: ApplyCorrector !< application of SDC corrector
     procedure :: Interpolate_CF !< solution interpolation to next finer   level
+    procedure :: InterpolateInitial_CF
+      !< interpolation of omitted initial values to next finer level
     procedure :: Project_FC     !< solution interpolation to next coarser level
     procedure :: Restrict_FC    !< residual restriction from next finer   level
 
@@ -171,6 +173,15 @@ module CL__MLSDC__Level__1D
       real(RNP), intent(inout) :: u_f(0:,:,:,0:,:) !< fine solution variable
       logical,   intent(in)    :: complete !< T/F for all/refined elements
     end subroutine Interpolate_CF
+
+    !---------------------------------------------------------------------------
+    !> Coarse-to-fine interpolation of omitted initial values
+
+    module subroutine InterpolateInitial_CF(this, u_c, u_f)
+      class(CL_MLSDC_Level_1D), intent(in) :: this !< coarse level
+      real(RNP), intent(in)    :: u_c(0:,:,:,0:,:) !< coarse solution variable
+      real(RNP), intent(inout) :: u_f(0:,:,:,0:,:) !< fine solution variable
+    end subroutine InterpolateInitial_CF
 
     !---------------------------------------------------------------------------
     !> Fine-to-coarse space-time projection of solution-like variables
