@@ -37,7 +37,7 @@ def main():
         axes[0].plot(data[:, 0], data[:, 2], lw=0.8, label=f"SDC level {level}")
     for level, data, mask in zip((1, 2, 3), levels, (coarse, medium, fine)):
         endpoints = data[mask][:, (0, -1), :].reshape(-1, 3)
-        axes[1].plot(endpoints[:, 0], endpoints[:, 2], ".", ms=4-0.5*(level-1),
+        axes[1].plot(endpoints[:, 0], endpoints[:, 2], ".", ms=10-1.25*(level-1),
                      label=f"MLSDC level {level}", zorder=5-level)
     axes[0].set_title("Shu–Osher, t = 1.8")
     axes[1].set_xlabel(r"$x$")
