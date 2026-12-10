@@ -27,7 +27,7 @@
 !>
 !> Component 1 is used as the sensor variable for error estimation.
 !> (Scalar CL: solution, CNS and Euler: density)
-!> @todo Check the spawned state on level `l-1`.
+!> Spawn flags for level l+1 are stored on level l.
 !===============================================================================
 
 module CL__MLSDC__Check_Adaptivity

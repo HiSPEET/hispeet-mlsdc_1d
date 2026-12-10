@@ -197,7 +197,7 @@ contains
       ! 2*px = 2M - 2
       p_fit = 2*px
     case('RR')
-      ! 2*px = 2M - 1
+      ! 2*px + 1 = 2M - 1
       p_fit = 2*px + 1
     case default
       p_fit = px + 1

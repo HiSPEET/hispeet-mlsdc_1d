@@ -67,7 +67,7 @@ module CL__Operator__1D
     !! - ` 0`  closure (frozen children)
     !! - `-1`  none
     integer, allocatable :: spawned(:)
-    !! switch from active to inactive in the last time step
+    !! newly active elements on the next finer level
     !! - '1'   switched to active
     !! - '0'   default
     integer, allocatable :: mark(:)       !< element mark
