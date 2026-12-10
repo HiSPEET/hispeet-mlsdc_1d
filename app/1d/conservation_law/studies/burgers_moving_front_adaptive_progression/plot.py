@@ -52,7 +52,7 @@ def main():
         axis.plot(exact[:, 0], exact[:, 3], "k-", lw=1, label="Exact solution")
         for level, data, mask in zip((1, 2, 3), levels, (coarse, medium, fine)):
             endpoints = data[mask][:, (0, -1), :].reshape(-1, 4)
-            axis.plot(endpoints[:, 0], endpoints[:, 2], ".", ms=4,
+            axis.plot(endpoints[:, 0], endpoints[:, 2], ".", ms=4-0.5*(level-1),
                       label=f"MLSDC level {level}", zorder=5-level)
         errors = [load_error(data_dir, level, time, len(data))
                   for level, data in zip((1, 2, 3), levels)]
