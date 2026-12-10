@@ -25,7 +25,8 @@
 !> Evaluates elementwise refinement markers and handles newly spawned and
 !> coarsened elements.
 !>
-!> @todo Extend the error estimate to all solution components.
+!> Component 1 is used as the sensor variable for error estimation.
+!> (Scalar CL: solution, CNS and Euler: density)
 !> @todo Check the spawned state on level `l-1`.
 !===============================================================================
 
