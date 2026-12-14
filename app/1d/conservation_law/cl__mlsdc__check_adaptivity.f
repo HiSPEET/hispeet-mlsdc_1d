@@ -187,21 +187,19 @@ contains
           elseif (error_est_switch == 2) then
             ! spatial
             err_2_s = 0
-            err_est = EstimateError_1D( uh(:,i,c,mt,nt), N, decay, .true. &
-                                      , .false., nodes, VL_inv(l,1)%arr   )
+            err_est = EstimateSpatialError_1D &
+                ( uh(:,i,c,mt,nt), N, decay, .true., VL_inv(l,1)%arr )
             err_2_s = sqrt(dx/2) * err_est
 
             ! temporal Mavriplis truncation
             err_2_t = 0
             do j = 0, po
               if (nodes == 'RR') then
-                err_est = EstimateError_1D( uh(j,i,c,1:mt,nt), N, decay &
-                                          , .false., .true., nodes      &
-                                          , VL_inv(l,2)%arr             )
+                err_est = EstimateTemporalError_1D &
+                    ( uh(j,i,c,1:mt,nt), N, decay, nodes, VL_inv(l,2)%arr )
               else
-                err_est = EstimateError_1D( uh(j,i,c,0:pt,nt), N, decay &
-                                          , .false., .true., nodes      &
-                                          , VL_inv(l,2)%arr             )
+                err_est = EstimateTemporalError_1D &
+                    ( uh(j,i,c,0:pt,nt), N, decay, nodes, VL_inv(l,2)%arr )
               end if
               err_2_t = err_2_t + Me(j) * (err_est)**2
             end do

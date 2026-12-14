@@ -855,14 +855,13 @@ contains
         err_2 = sqrt(err_2)
 
         ! spatial estimate, using four fitted modes
-        err_est = EstimateError_1D( u        = u_h(:,e,nc,m_time,n_time) &
-                                  , N        = 4                         &
-                                  , decay    = 1                         &
-                                  , quad     = .true.                    &
-                                  , temporal = .false.                   &
-                                  , nodes    = 'L'                       &
-                                  , VL_inv   = VL_inv_x                  &
-                                  , fit_amplitudes = fit_amplitudes      )
+        err_est = EstimateSpatialError_1D &
+            ( u        = u_h(:,e,nc,m_time,n_time) &
+            , N        = 4                         &
+            , decay    = 1                         &
+            , quad     = .true.                    &
+            , VL_inv   = VL_inv_x                  &
+            , fit_amplitudes = fit_amplitudes      )
         err_x = sqrt(dx / 2) * err_est
 
         ! iteration and modified truncation errors
@@ -871,22 +870,18 @@ contains
         do i = 0, p_space
           if (cl_sdc % nodes == 'RR') then
             ! Radau-right excludes the initial value from the modal fit.
-            err_est = EstimateError_1D &
+            err_est = EstimateTemporalError_1D &
                 ( u        = u_h(i,e,nc,1:m_time,n_time) &
                 , N        = n_fit                       &
                 , decay    = 1                           &
-                , quad     = .false.                     &
-                , temporal = .true.                      &
                 , nodes    = 'RR'                        &
                 , VL_inv   = VL_inv_t                    &
                 , fit_amplitudes = fit_amplitudes        )
           else
-            err_est = EstimateError_1D &
+            err_est = EstimateTemporalError_1D &
                 ( u        = u_h(i,e,nc,0:p_time,n_time) &
                 , N        = n_fit                       &
                 , decay    = 1                           &
-                , quad     = .false.                     &
-                , temporal = .true.                      &
                 , nodes    = cl_sdc % nodes              &
                 , VL_inv   = VL_inv_t                    &
                 , fit_amplitudes = fit_amplitudes        )

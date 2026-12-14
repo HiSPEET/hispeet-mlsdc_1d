@@ -18,18 +18,7 @@ module Error_Estimator__3D
   implicit none
   private
 
-  !-----------------------------------------------------------------------------
-  !> Spatial and temporal error estimates for a scalar field
-
-  type, public :: ErrorEstimator_3D
-    real(RNP)  :: err_est_s       !< total spatial error
-    real(RNP)  :: err_est_s_trunc !< spatial truncation error
-    real(RNP)  :: err_est_s_quad  !< spatial quadrature error
-    real(RNP)  :: err_est_t       !< temporal error
-
-  contains 
-    procedure  :: Error_Est_3D
-  end type ErrorEstimator_3D
+  public :: EstimateError_3D
 
 contains
 
@@ -38,9 +27,10 @@ contains
   !>
   !> The temporal estimate is the maximum of truncation and iteration error.
 
-  subroutine Error_Est_3D(this, u, v, N, decay, nodes, VL_inv_x, VL_inv_y, &
-                          VL_inv_z, VL_inv_t, Mx, My, Mz)
-    class(ErrorEstimator_3D), intent(inout) :: this !< error estimates
+  subroutine EstimateError_3D(u, v, N, decay, nodes, VL_inv_x, VL_inv_y, &
+                              VL_inv_z, VL_inv_t, Mx, My, Mz, &
+                              err_est_s, err_est_t, &
+                              err_est_s_trunc, err_est_s_quad)
     real(RNP),    intent(in) :: u(0:,0:,0:,0:) !< values in (x,y,z,t)
     real(RNP),    intent(in) :: v(0:,0:,0:,0:) !< previous iterate
     integer,      intent(in) :: N, decay
@@ -50,6 +40,11 @@ contains
       !! Inverse Legendre VDMs for the three spatial directions.
     real(RNP),    intent(in) :: VL_inv_t(0:,0:) !< inverse temporal VDM
     real(RNP),    intent(in) :: Mx(0:), My(0:), Mz(0:) !< quadrature weights
+    real(RNP),   intent(out) :: err_est_s       !< total spatial error
+    real(RNP),   intent(out) :: err_est_t       !< temporal error
+    real(RNP),   intent(out) :: err_est_s_trunc !< spatial truncation error
+    real(RNP),   intent(out) :: err_est_s_quad  !< spatial quadrature error
+
     real(RNP), allocatable   :: u_le(:,:,:)
     real(RNP)                :: err_trunc, err_quad 
     integer                  :: px, py, pz, mt
@@ -70,17 +65,17 @@ contains
     err_quad = Calculate_quadrature_error(u_le)
 
     ! Retain both contributions for diagnostics and adaptation studies.
-    this % err_est_s_trunc = err_trunc
-    this % err_est_s_quad  = err_quad
+    err_est_s_trunc = err_trunc
+    err_est_s_quad  = err_quad
 
     ! Calculate total spatial error estimate
-    this % err_est_s = sqrt(err_trunc**2 + err_quad**2)
+    err_est_s = sqrt(err_trunc**2 + err_quad**2)
 
     ! Calculate temporal error estimate
-    this % err_est_t = Calculate_temporal_error(u, v, N, decay, nodes, VL_inv_t, &
-                                                Mx, My, Mz)
+    err_est_t = Calculate_temporal_error(u, v, N, decay, nodes, VL_inv_t, &
+                                          Mx, My, Mz)
 
-  end subroutine Error_Est_3D
+  end subroutine EstimateError_3D
 
   !-----------------------------------------------------------------------------
   !> Spatial nodal-to-modal transform
