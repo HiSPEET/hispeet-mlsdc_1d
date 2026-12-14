@@ -122,22 +122,27 @@ contains
 
     allocate(mask(size(u_le)))
 
-    ! Filter if right coefficient is larger (alternating)
-    ! except for last coefficient.
-    ! 1E6: check if last coefficient is significantly smaller
+    ! Suppress symmetry-induced small modes before the logarithmic fit.
+    ! An absolute cutoff could discard the tail of exactly represented fields.
+
+    ! Filter if the right coefficient is larger (alternating),
+    ! except for the last coefficient.
+    ! 1E6: check if the last coefficient is significantly smaller
     ! than the one to the left.
 
     mask(size(u_le)) = &
         abs(u_le(size(u_le))) * 1E6 >= abs(u_le(size(u_le)-1))
     do i = size(u_le) - 1, 1, -1
-      ! 1E2 allows a small tolerance for oscillation
+      ! 1E2 allows a small tolerance for oscillation.
       mask(i) = abs(u_le(i)) * 1E2 > abs(u_le(i+1))
     end do
 
+    ! Keep unscaled magnitudes and original modal indices.
     u_le_filt = pack(abs(u_le), mask)
     indices = pack([(i, i = 0, size(u_le) - 1)], mask)
 
     ! Preserve the existing Henderson / Willyard fallback for unusable fits.
+    ! Use the L2 contribution of the last retained mode.
     if (size(u_le_filt) == 0) return
     err_est = sqrt( 2 * u_le_filt(size(u_le_filt))**2 &
                   / (2 * indices(size(indices)) + 1)   )
@@ -148,6 +153,7 @@ contains
     !---------------------------------------------------------------------------
     ! least-squares fit
 
+    ! Fit the last N retained modes, which need not be consecutive.
     amplitude_fit = .false.
     if (present(fit_amplitudes)) amplitude_fit = fit_amplitudes .and. decay == 1
 
