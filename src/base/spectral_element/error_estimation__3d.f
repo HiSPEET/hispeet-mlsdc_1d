@@ -1,12 +1,12 @@
-!> summary: 3D Error Estimator
+!> summary: Spatial and temporal error estimates for 3D elements
 !> author:  Matti Schulze, Erik Pfister
 !> date:    2026/04/28
 !> license: Institute of Fluid Dynamics, TU Dresden, 01062 Dresden, Germany
 !>
-!> Error Estimator for 3D elements
-!> Evaluates L2 error
-!>
-!> TODO: documentation
+!> Accepts a scalar field with three spatial directions and one temporal
+!> direction. Spatial estimates use the final temporal node.
+!> Spatial norms refer to [-1,1]^3. Temporal norms use the supplied spatial
+!> quadrature weights.
 !=============================================================================
 
 module Error_Estimator__3D
@@ -18,11 +18,14 @@ module Error_Estimator__3D
   implicit none
   private
 
+  !-----------------------------------------------------------------------------
+  !> Spatial and temporal error estimates for a scalar field
+
   type, public :: ErrorEstimator_3D
-    real(RNP)  :: err_est_s
-    real(RNP)  :: err_est_s_trunc
-    real(RNP)  :: err_est_s_quad
-    real(RNP)  :: err_est_t
+    real(RNP)  :: err_est_s       !< total spatial error
+    real(RNP)  :: err_est_s_trunc !< spatial truncation error
+    real(RNP)  :: err_est_s_quad  !< spatial quadrature error
+    real(RNP)  :: err_est_t       !< temporal error
 
   contains 
     procedure  :: Error_Est_3D
@@ -31,18 +34,22 @@ module Error_Estimator__3D
 contains
 
   !----------------------------------------------------------------------------
-  !> Error estimator 3D
+  !> Spatial and temporal estimates for one scalar space-time element
+  !>
+  !> The temporal estimate is the maximum of truncation and iteration error.
 
   subroutine Error_Est_3D(this, u, v, N, decay, nodes, VL_inv_x, VL_inv_y, &
                           VL_inv_z, VL_inv_t, Mx, My, Mz)
-    class(ErrorEstimator_3D), intent(inout) :: this
-    real(RNP),    intent(in) :: u(0:,0:,0:,0:)
-    real(RNP),    intent(in) :: v(0:,0:,0:,0:) ! u from sweep k-1
+    class(ErrorEstimator_3D), intent(inout) :: this !< error estimates
+    real(RNP),    intent(in) :: u(0:,0:,0:,0:) !< values in (x,y,z,t)
+    real(RNP),    intent(in) :: v(0:,0:,0:,0:) !< previous iterate
     integer,      intent(in) :: N, decay
-    character(2), intent(in) :: nodes
+      !! N: fitted tail modes, decay: 1 exponential, 2 algebraic.
+    character(2), intent(in) :: nodes !< temporal node set
     real(RNP),    intent(in) :: VL_inv_x(0:,0:), VL_inv_y(0:,0:),VL_inv_z(0:,0:)
-    real(RNP),    intent(in) :: VL_inv_t(0:,0:)
-    real(RNP),    intent(in) :: Mx(0:), My(0:), Mz(0:) ! quadrature weights
+      !! Inverse Legendre VDMs for the three spatial directions.
+    real(RNP),    intent(in) :: VL_inv_t(0:,0:) !< inverse temporal VDM
+    real(RNP),    intent(in) :: Mx(0:), My(0:), Mz(0:) !< quadrature weights
     real(RNP), allocatable   :: u_le(:,:,:)
     real(RNP)                :: err_trunc, err_quad 
     integer                  :: px, py, pz, mt
@@ -52,7 +59,7 @@ contains
     pz = ubound(u, 3)
     mt = ubound(u, 4)
 
-    ! Get 3D Legendre coefficients for spatial quad error
+    ! spatial Legendre coefficients at the final temporal node
     u_le = Compute_u_le_3D(u(:,:,:,mt), px, py, pz, VL_inv_x, VL_inv_y, &
                            VL_inv_z)
 
@@ -69,12 +76,15 @@ contains
     ! Calculate total spatial error estimate
     this % err_est_s = sqrt(err_trunc**2 + err_quad**2)
 
-    ! Calculate temporal (truncation) error estimate
+    ! Calculate temporal error estimate
     this % err_est_t = Calculate_temporal_error(u, v, N, decay, nodes, VL_inv_t, &
                                                 Mx, My, Mz)
 
   end subroutine Error_Est_3D
-    
+
+  !-----------------------------------------------------------------------------
+  !> Spatial nodal-to-modal transform
+
   function Compute_u_le_3D(u, px, py, pz, VL_inv_x, VL_inv_y, &
                            VL_inv_z) result(u_le)
     real(RNP), intent(in) :: u(0:,0:,0:)
@@ -102,7 +112,9 @@ contains
 
   end function Compute_u_le_3D
 
-  ! Keep special handling local to the 3D caller. The shared 1D fit is unchanged.
+  !-----------------------------------------------------------------------------
+  !> Error estimate for one spatial or temporal modal line
+
   function Estimate_modal_line(coeff, p, decay, N, quad, temporal, nodes) result(err)
     real(RNP), intent(in) :: coeff(:)
     integer, intent(in) :: p, decay, N
@@ -111,13 +123,16 @@ contains
     real(RNP) :: err
 
     err = ZERO
-    ! The shared filter reads two entries; constant/zero modal lines have no tail.
+    ! Constant modal lines have no unresolved tail.
     if (p == 0 .or. all(coeff(2:) == ZERO)) then
       if (quad) err = sqrt(2.0_RNP / real(2*p+1,RNP)) * abs(coeff(p+1))
       return
     end if
     err = Error_1D(coeff, p, decay, N, quad, temporal, nodes)
   end function Estimate_modal_line
+
+  !-----------------------------------------------------------------------------
+  !> Spatial truncation error from the modal tensor
 
   function Calculate_truncation_error(u_le, N, decay, nodes) result(err_trunc)
     real(RNP), intent(in) :: u_le(0:,0:,0:)
@@ -155,6 +170,9 @@ contains
 
   end function Calculate_truncation_error
 
+  !-----------------------------------------------------------------------------
+  !> Spatial quadrature error from the highest-degree modal faces
+
   function Calculate_quadrature_error(u_le) result(err_quad)
     real(RNP), intent(in) :: u_le(0:,0:,0:)
     real(RNP)             :: err_quad
@@ -180,10 +198,13 @@ contains
 
   end function Calculate_quadrature_error
 
+  !-----------------------------------------------------------------------------
+  !> Maximum of temporal truncation and iteration error
+
   function Calculate_temporal_error(u, v, N, decay, nodes, VL_inv_t, Mx, My, Mz) &
                                     result(err_t)
     real(RNP),    intent(in) :: u(0:,0:,0:,0:)
-    real(RNP),    intent(in) :: v(0:,0:,0:,0:) ! u from sweep k-1
+    real(RNP),    intent(in) :: v(0:,0:,0:,0:) !< previous iterate
     integer,      intent(in) :: N, decay
     character(2), intent(in) :: nodes
     real(RNP),    intent(in) :: VL_inv_t(0:,0:)

@@ -24,6 +24,8 @@
 !>
 !> Evaluates an estimate of the L2 error from the decay of the Legendre
 !> coefficients.
+!> Spatial estimates refer to [-1,1]. Metric factors are applied by the caller.
+!> Temporal estimates use a modified tail for the endpoint order of the nodes.
 !===============================================================================
 
 module Error_Estimator
@@ -34,8 +36,11 @@ module Error_Estimator
   private
   public :: Error_1D ! Reuse the existing modal fit in the 3D estimator.
 
+  !-----------------------------------------------------------------------------
+  !> Error estimate for a scalar spectral approximation
+
   type, public :: ErrorEstimator
-    real(RNP) :: err_est
+    real(RNP) :: err_est !< estimated error
 
   contains
     procedure :: Error_Est_1D
@@ -45,6 +50,9 @@ contains
 
   !-----------------------------------------------------------------------------
   !> Estimates the L2 error from nodal values
+  !>
+  !> Values and inverse Legendre VDM must use the same node ordering.
+  !> For temporal Radau-right fits, omit the initial value.
 
   subroutine Error_Est_1D(this, u, N, decay, quad, temporal, nodes, VL_inv, &
                           fit_amplitudes)
@@ -73,6 +81,8 @@ contains
 
   !-----------------------------------------------------------------------------
   !> Estimates the L2 error from Legendre coefficients
+  !>
+  !> The first entry contains the coefficient of degree zero.
 
   function Error_1D( &
       u_le, px, decay, N, quad, temporal, nodes, fit_amplitudes) result(err_est)
