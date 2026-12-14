@@ -35,16 +35,7 @@ module Error_Estimator
   implicit none
   private
   public :: Error_1D ! Reuse the existing modal fit in the 3D estimator.
-
-  !-----------------------------------------------------------------------------
-  !> Error estimate for a scalar spectral approximation
-
-  type, public :: ErrorEstimator
-    real(RNP) :: err_est !< estimated error
-
-  contains
-    procedure :: Error_Est_1D
-  end type ErrorEstimator
+  public :: EstimateError_1D
 
 contains
 
@@ -54,30 +45,30 @@ contains
   !> Values and inverse Legendre VDM must use the same node ordering.
   !> For temporal Radau-right fits, omit the initial value.
 
-  subroutine Error_Est_1D(this, u, N, decay, quad, temporal, nodes, VL_inv, &
-                          fit_amplitudes)
-    class(ErrorEstimator), intent(inout) :: this           !< error estimator
-    real(RNP),             intent(in)    :: u(:)           !< nodal values
-    integer,               intent(in)    :: N              !< fitted tail modes
-    integer,               intent(in)    :: decay          !< decay model
+  function EstimateError_1D(u, N, decay, quad, temporal, nodes, VL_inv, &
+                            fit_amplitudes) result(err_est)
+    real(RNP),         intent(in) :: u(:)           !< nodal values
+    integer,           intent(in) :: N              !< fitted tail modes
+    integer,           intent(in) :: decay          !< decay model
       !! 1: exponential, 2: algebraic.
-    logical,               intent(in)    :: quad           !< include quadrature
-    logical,               intent(in)    :: temporal       !< use temporal order
-    character(len=*),      intent(in)    :: nodes          !< collocation nodes
+    logical,           intent(in) :: quad           !< include quadrature
+    logical,           intent(in) :: temporal       !< use temporal order
+    character(len=*),  intent(in) :: nodes          !< collocation nodes
       !! 'L': Lobatto, 'RR': Radau-right.
-    real(RNP),             intent(in)    :: VL_inv(:,:)    !< inverse modal VDM
-    logical, optional,     intent(in)    :: fit_amplitudes !< fit amplitudes [F]
+    real(RNP),         intent(in) :: VL_inv(:,:)    !< inverse modal VDM
+    logical, optional, intent(in) :: fit_amplitudes !< fit amplitudes [F]
       !! For exponential decay only. Otherwise fit weighted squares.
+    real(RNP)                     :: err_est        !< estimated L2 error
 
     integer :: px
 
     px = size(u) - 1
 
     ! Legendre coefficients u_le = VL_inv * u
-    this % err_est = Error_1D( matmul(VL_inv, u), px, decay             &
-                             , N, quad, temporal, nodes, fit_amplitudes )
+    err_est = Error_1D( matmul(VL_inv, u), px, decay             &
+                      , N, quad, temporal, nodes, fit_amplitudes )
 
-  end subroutine Error_Est_1D
+  end function EstimateError_1D
 
   !-----------------------------------------------------------------------------
   !> Estimates the L2 error from Legendre coefficients

@@ -47,7 +47,7 @@ program Test_Components_MLSDC
   use CL__MLSDC__V_Cycle__1D
 
   use Export_VTK_Spacetime_Data__1D
-  use Error_Estimator, only: ErrorEstimator
+  use Error_Estimator
   use Standard_Element_Operators__1D, only: StandardElementOperators_1D
 
   implicit none
@@ -806,7 +806,7 @@ contains
     real(RNP), contiguous, intent(in)    :: u_x(0:,:,:,0:,:) !< exact solution
     integer,               intent(in)    :: n_sweep !< number of sweeps
 
-    type(ErrorEstimator)              :: estimator
+    real(RNP)                         :: err_est
     type(StandardElementOperators_1D) :: seop
 
     real(RNP), allocatable :: VL_inv_x(:,:), VL_inv_t(:,:)
@@ -855,15 +855,15 @@ contains
         err_2 = sqrt(err_2)
 
         ! spatial estimate, using four fitted modes
-        call estimator % Error_Est_1D( u        = u_h(:,e,nc,m_time,n_time) &
-                                     , N        = 4                         &
-                                     , decay    = 1                         &
-                                     , quad     = .true.                    &
-                                     , temporal = .false.                   &
-                                     , nodes    = 'L'                       &
-                                     , VL_inv   = VL_inv_x                  &
-                                     , fit_amplitudes = fit_amplitudes      )
-        err_x = sqrt(dx / 2) * estimator % err_est
+        err_est = EstimateError_1D( u        = u_h(:,e,nc,m_time,n_time) &
+                                  , N        = 4                         &
+                                  , decay    = 1                         &
+                                  , quad     = .true.                    &
+                                  , temporal = .false.                   &
+                                  , nodes    = 'L'                       &
+                                  , VL_inv   = VL_inv_x                  &
+                                  , fit_amplitudes = fit_amplitudes      )
+        err_x = sqrt(dx / 2) * err_est
 
         ! iteration and modified truncation errors
         err_iter = sqrt(sum(Me * (u_h(:,e,nc,m_time,n_time) - u_old)**2))
@@ -871,7 +871,7 @@ contains
         do i = 0, p_space
           if (cl_sdc % nodes == 'RR') then
             ! Radau-right excludes the initial value from the modal fit.
-            call estimator % Error_Est_1D &
+            err_est = EstimateError_1D &
                 ( u        = u_h(i,e,nc,1:m_time,n_time) &
                 , N        = n_fit                       &
                 , decay    = 1                           &
@@ -881,7 +881,7 @@ contains
                 , VL_inv   = VL_inv_t                    &
                 , fit_amplitudes = fit_amplitudes        )
           else
-            call estimator % Error_Est_1D &
+            err_est = EstimateError_1D &
                 ( u        = u_h(i,e,nc,0:p_time,n_time) &
                 , N        = n_fit                       &
                 , decay    = 1                           &
@@ -891,7 +891,7 @@ contains
                 , VL_inv   = VL_inv_t                    &
                 , fit_amplitudes = fit_amplitudes        )
           end if
-          err_trunc = err_trunc + Me(i) * estimator % err_est**2
+          err_trunc = err_trunc + Me(i) * err_est**2
         end do
         err_trunc = sqrt(err_trunc)
 

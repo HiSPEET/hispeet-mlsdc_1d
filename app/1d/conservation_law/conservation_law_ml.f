@@ -138,7 +138,7 @@ program Conservation_Law_ML
   integer                           :: io, stat
   integer                           :: l, nt, i, k, j, m, po, nc, ne, e, p
   type(CheckAdaptivity)             :: adapt
-  type(ErrorEstimator)              :: err_est
+  real(RNP)                         :: err_est
   type(level_block), allocatable    :: err_embedded(:)
   type(StandardElementOperators_1D) :: seop
 
@@ -479,20 +479,20 @@ program Conservation_Law_ML
 
           write(io,*) '# ne, err_est'
           do e = 1, ne
-            call err_est % Error_Est_1D( u_h(:,e,1,mt,nt), N, decay    &
-                                       ,.true., .false., 'L', VL_inv_s )
-            err_2_s = sqrt(dx / 2) * err_est % err_est
+            err_est = EstimateError_1D( u_h(:,e,1,mt,nt), N, decay    &
+                                      ,.true., .false., 'L', VL_inv_s )
+            err_2_s = sqrt(dx / 2) * err_est
 
             err_2_t = 0
             do p = 0, po
               if (nodes == 'RR') then
-                call err_est % Error_Est_1D( u_h(p,e,1,1:mt,nt), N, decay     &
-                                           , .false., .true., nodes, VL_inv_t )
+                err_est = EstimateError_1D( u_h(p,e,1,1:mt,nt), N, decay     &
+                                          , .false., .true., nodes, VL_inv_t )
               else
-                call err_est % Error_Est_1D( u_h(p,e,1,0:pt,nt), N, decay     &
-                                           , .false., .true., nodes, VL_inv_t )
+                err_est = EstimateError_1D( u_h(p,e,1,0:pt,nt), N, decay     &
+                                          , .false., .true., nodes, VL_inv_t )
               end if
-              err_2_t = err_2_t + Me(p) * err_est % err_est**2
+              err_2_t = err_2_t + Me(p) * err_est**2
             end do
             err_2_t = sqrt(err_2_t)
 

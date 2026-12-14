@@ -88,7 +88,7 @@ contains
       !! Change between the last two V-cycles, by level.
 
     ! error estimator
-    type(ErrorEstimator) :: err_est
+    real(RNP) :: err_est
 
     ! standard element operator
     type(StandardElementOperators_1D) :: seop
@@ -187,23 +187,23 @@ contains
           elseif (error_est_switch == 2) then
             ! spatial
             err_2_s = 0
-            call err_est % Error_Est_1D( uh(:,i,c,mt,nt), N, decay, .true. &
-                                       , .false., nodes, VL_inv(l,1)%arr   )
-            err_2_s = sqrt(dx/2) * err_est%err_est
+            err_est = EstimateError_1D( uh(:,i,c,mt,nt), N, decay, .true. &
+                                      , .false., nodes, VL_inv(l,1)%arr   )
+            err_2_s = sqrt(dx/2) * err_est
 
             ! temporal Mavriplis truncation
             err_2_t = 0
             do j = 0, po
               if (nodes == 'RR') then
-                call err_est % Error_Est_1D( uh(j,i,c,1:mt,nt), N, decay &
-                                           , .false., .true., nodes      &
-                                           , VL_inv(l,2)%arr             )
+                err_est = EstimateError_1D( uh(j,i,c,1:mt,nt), N, decay &
+                                          , .false., .true., nodes      &
+                                          , VL_inv(l,2)%arr             )
               else
-                call err_est % Error_Est_1D( uh(j,i,c,0:pt,nt), N, decay &
-                                           , .false., .true., nodes      &
-                                           , VL_inv(l,2)%arr             )
+                err_est = EstimateError_1D( uh(j,i,c,0:pt,nt), N, decay &
+                                          , .false., .true., nodes      &
+                                          , VL_inv(l,2)%arr             )
               end if
-              err_2_t = err_2_t + Me(j) * (err_est%err_est)**2
+              err_2_t = err_2_t + Me(j) * (err_est)**2
             end do
             err_2_t = sqrt(err_2_t)
 
